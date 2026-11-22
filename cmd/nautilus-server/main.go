@@ -26,8 +26,8 @@ func main() {
 			log.Fatal(err)
 		}
 	default:
-		log.Fatalf("unknown command %q: server serves MCP; server healthcheck says whether "+
-			"a running server is answering", command)
+		log.Fatalf("unknown command %q: nautilus-server serves MCP; nautilus-server healthcheck "+
+			"says whether a running server is answering", command)
 	}
 }
 

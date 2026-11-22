@@ -56,9 +56,9 @@ services:
   nautilus-bot:
     image: pedrodl/nautilus:latest
     container_name: nautilus-bot
-    command: ["/telegram-bot"]
+    command: ["/nautilus-bot"]
     healthcheck:
-      test: ["CMD", "/telegram-bot", "healthcheck"]
+      test: ["CMD", "/nautilus-bot", "healthcheck"]
       start_period: 1m
     env_file: .env
     network_mode: host

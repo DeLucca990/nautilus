@@ -1,12 +1,12 @@
 # The Telegram bot
 
-`cmd/telegram-bot/` and `internal/telegram/`. A second binary, not a module of
+`cmd/nautilus-bot/` and `internal/telegram/`. A second binary, not a module of
 the server: it is an **MCP client** that happens to answer on Telegram.
 
 ```
-Telegram ──long polling──▶ bin/telegram-bot
+Telegram ──long polling──▶ bin/nautilus-bot
                               ├─ Claude API          picks the tools for a question in plain words
-                              └─ MCP client ──HTTP + Bearer──▶ bin/server /mcp
+                              └─ MCP client ──HTTP + Bearer──▶ bin/nautilus-server /mcp
 ```
 
 It never reaches Docker, systemd or an `*arr` itself. Everything goes through
@@ -164,7 +164,7 @@ After=network-online.target nautilus-mcp.service
 Wants=network-online.target
 
 [Service]
-ExecStart=/home/ubuntu/repos/Homelab-MCP/bin/telegram-bot
+ExecStart=/home/ubuntu/repos/Homelab-MCP/bin/nautilus-bot
 User=ubuntu
 Restart=always
 RestartSec=5

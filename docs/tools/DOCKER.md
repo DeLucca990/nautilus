@@ -98,7 +98,7 @@ approval to the exact operation. The full reasoning is in
 {
   "mcpServers": {
     "nautilus": {
-      "command": "/absolute/path/to/Homelab-MCP/bin/server",
+      "command": "/absolute/path/to/Homelab-MCP/bin/nautilus-server",
       "env": { "NAUTILUS_ALLOW_CONTAINER_NAMES": "jellyfin,sonarr" }
     }
   }

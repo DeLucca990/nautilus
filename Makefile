@@ -8,14 +8,14 @@ READONLY_ENV := NAUTILUS_RADARR_READONLY=1 NAUTILUS_SONARR_READONLY=1 \
 .PHONY: build test deploy deploy-bot dev inspect inspect-open up down logs-mcp logs-bot
 
 build:
-	go build -o bin/server ./cmd/server
-	go build -o bin/telegram-bot ./cmd/telegram-bot
+	go build -o bin/nautilus-server ./cmd/nautilus-server
+	go build -o bin/nautilus-bot ./cmd/nautilus-bot
 
 test:
 	go test ./...
 
 dev: build
-	NAUTILUS_ALLOW_CONTAINER_NAMES= $(if $(WRITE),,$(READONLY_ENV)) ./bin/server
+	NAUTILUS_ALLOW_CONTAINER_NAMES= $(if $(WRITE),,$(READONLY_ENV)) ./bin/nautilus-server
 
 inspect:
 	MCP_AUTO_OPEN_ENABLED=false npx $(INSPECTOR)

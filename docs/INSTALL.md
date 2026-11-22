@@ -1,9 +1,9 @@
 # Running it in Docker
 
 One image, [`pedrodl/nautilus`](https://hub.docker.com/r/pedrodl/nautilus), for amd64 and arm64,
-holds both binaries: `/server`, which it runs unless told otherwise, and `/telegram-bot`, which
-the [bot](modules/telegram.md)'s service names as its `command`. It is Debian slim because the
-server runs `systemctl`.
+holds both binaries: `/nautilus-server`, which it runs unless told otherwise, and
+`/nautilus-bot`, which the [bot](modules/telegram.md)'s service names as its `command`. It is
+Debian slim because the server runs `systemctl`.
 
 The server watches the machine it runs on, so its container is given that machine — its
 network, its processes, its filesystems read-only, the Docker socket and the system bus. Each is
@@ -75,9 +75,9 @@ services:
   nautilus-bot:
     image: pedrodl/nautilus:latest
     container_name: nautilus-bot
-    command: ["/telegram-bot"]
+    command: ["/nautilus-bot"]
     healthcheck:
-      test: ["CMD", "/telegram-bot", "healthcheck"]
+      test: ["CMD", "/nautilus-bot", "healthcheck"]
       start_period: 1m
     env_file: .env
     network_mode: host
@@ -161,11 +161,11 @@ Both have a healthcheck, and `docker ps` shows `healthy` within a couple of minu
 is the server's; the bot's service replaces it with its own, as it replaces the command — without
 that, the bot's container would report on the server.
 
-- **The server**: `server healthcheck` sends a `GET` to its own `/mcp` with the token. The
-  endpoint answers `405` past the token check without running anything, so anything else — no
-  answer, a `401`, a `5xx` — is unhealthy.
+- **The server**: `nautilus-server healthcheck` sends a `GET` to its own `/mcp` with the token.
+  The endpoint answers `405` past the token check without running anything, so anything else —
+  no answer, a `401`, a `5xx` — is unhealthy.
 - **The bot**: every 30 seconds it asks Telegram who it is and, when Telegram answers, touches a
-  file in `/tmp`; `telegram-bot healthcheck` is unhealthy once that file is two minutes old. The
+  file in `/tmp`; `nautilus-bot healthcheck` is unhealthy once that file is two minutes old. The
   server being down does not count against it: saying so is part of the bot's job.
 
 Docker reports an unhealthy container; it does not restart it. A crash is what `restart:

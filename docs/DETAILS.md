@@ -82,11 +82,11 @@ cd Homelab-MCP
 make build
 ```
 
-That produces `bin/server` and `bin/telegram-bot`. Equivalent without `make`:
+That produces `bin/nautilus-server` and `bin/nautilus-bot`. Equivalent without `make`:
 
 ```sh
-go build -o bin/server ./cmd/server
-go build -o bin/telegram-bot ./cmd/telegram-bot
+go build -o bin/nautilus-server ./cmd/nautilus-server
+go build -o bin/nautilus-bot ./cmd/nautilus-bot
 ```
 
 ## Configuration
@@ -137,12 +137,12 @@ Sonarr's 8989, Prowlarr's 9696, Jellyfin's 8096, Bazarr's 6767 — so keep it a 
 `make build` and run — no wrapper, no shell. The rules:
 
 - **Where it is looked for**, in order: next to the executable, then one directory above it
-  (`bin/server` → the root of the repo), then the working directory. The cwd is last and cannot
+  (`bin/nautilus-server` → the root of the repo), then the working directory. The cwd is last and cannot
   be relied on — a systemd unit without `WorkingDirectory=` runs with `/` — but it is what lets
-  `go run ./cmd/server` from the repo root find the file, since `go run` builds the binary into
+  `go run ./cmd/nautilus-server` from the repo root find the file, since `go run` builds the binary into
   a temporary directory.
 - **The environment always wins.** A variable already set is left alone, so a systemd
-  `EnvironmentFile` or `VAR=x ./bin/server` still overrides the file. It is a fallback, not an authority.
+  `EnvironmentFile` or `VAR=x ./bin/nautilus-server` still overrides the file. It is a fallback, not an authority.
 - **Syntax**: `KEY=VALUE`, one per line, parsed by
   [`joho/godotenv`](https://github.com/joho/godotenv). `#` comments, blank lines and a leading
   `export` are fine. Only the first `=` splits, so a base64 key ending in `=` survives. Quote a
@@ -156,7 +156,7 @@ Prefer a wrapper? The same file is valid shell:
 ```sh
 #!/bin/sh
 set -a; . /home/ubuntu/repos/Homelab-MCP/.env; set +a
-exec /home/ubuntu/repos/Homelab-MCP/bin/server
+exec /home/ubuntu/repos/Homelab-MCP/bin/nautilus-server
 ```
 
 **What to avoid is the `VAR=value command` prefix for an API key.** The whole command line is
@@ -220,7 +220,7 @@ The mechanism, and what the fingerprint does and does not protect:
 
 ## On Telegram
 
-`bin/telegram-bot` is a second binary that puts the server in a Telegram chat: `/status`,
+`bin/nautilus-bot` is a second binary that puts the server in a Telegram chat: `/status`,
 `/disk`, `/queue`, `/logs jellyfin`, `/search dune` and the rest call their tool directly, and
 anything else — *"why hasn't Dune downloaded?"* — goes to Claude with every tool the server
 registered. It is an MCP client like
@@ -253,7 +253,7 @@ NAUTILUS_HTTP_TOKEN=<openssl rand -hex 32>
 ```
 
 ```sh
-./bin/server
+./bin/nautilus-server
 # [nautilus-mcp] MCP server running on transport streamable http at http://100.101.102.103:3000/mcp
 ```
 
@@ -297,7 +297,7 @@ After=network-online.target tailscaled.service
 Wants=network-online.target
 
 [Service]
-ExecStart=/home/ubuntu/repos/Homelab-MCP/bin/server
+ExecStart=/home/ubuntu/repos/Homelab-MCP/bin/nautilus-server
 User=ubuntu
 Restart=always
 RestartSec=5
@@ -408,8 +408,8 @@ docs/ARCHITECTURE.md   the shape both of those sit in
 ## Project layout
 
 ```
-cmd/server/          entrypoint: .env loading, signal handling, serving
-cmd/telegram-bot/    entrypoint for the Telegram bot
+cmd/nautilus-server/ entrypoint: .env loading, signal handling, serving
+cmd/nautilus-bot/    entrypoint for the Telegram bot
 internal/dotenv/     reads a .env into the environment before anything is registered
 internal/mcp/        MCP layer — tool registration, schemas, text rendering, confirmation,
                      prompts, resources, and the HTTP transport with its bearer auth

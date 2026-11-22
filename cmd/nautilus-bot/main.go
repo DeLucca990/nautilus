@@ -26,7 +26,7 @@ func main() {
 			log.Fatal(err)
 		}
 	default:
-		log.Fatalf("unknown command %q: telegram-bot runs the bot; telegram-bot healthcheck "+
+		log.Fatalf("unknown command %q: nautilus-bot runs the bot; nautilus-bot healthcheck "+
 			"says whether a running bot is answering", command)
 	}
 }

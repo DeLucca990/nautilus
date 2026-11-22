@@ -25,23 +25,23 @@ sensitive; if you upgrade the SDK, re-read that section against the new code.
 ## 1. Layout
 
 ```
-cmd/server/main.go        .env loading, Streamable HTTP transport, signal handling
-internal/dotenv/          .env → process environment, before registration
-internal/mcp/             protocol layer — registration, handlers, rendering, confirmation,
-                          prompts and resources
-internal/overview/        every cheap check at once          (composes the collectors below)
-internal/digest/          what happened over a window        (composes the same, and the overview)
-internal/system/          host, CPU, memory, disk            (gopsutil)
-internal/services/        systemd units                      (systemctl)
-internal/containers/      docker                             (Engine API over the unix socket)
-internal/radarr/          radarr                             (v3 HTTP API)
-internal/sonarr/          sonarr                             (v3 HTTP API)
-internal/jellyfin/        jellyfin                           (HTTP API)
-internal/prowlarr/        prowlarr                           (v1 HTTP API)
-internal/bazarr/          bazarr                             (HTTP API, form-encoded writes)
+cmd/nautilus-server/main.go  .env loading, Streamable HTTP transport, signal handling
+internal/dotenv/             .env → process environment, before registration
+internal/mcp/                protocol layer — registration, handlers, rendering, confirmation,
+                             prompts and resources
+internal/overview/           every cheap check at once          (composes the collectors below)
+internal/digest/             what happened over a window        (composes the same, and the overview)
+internal/system/             host, CPU, memory, disk            (gopsutil)
+internal/services/           systemd units                      (systemctl)
+internal/containers/         docker                             (Engine API over the unix socket)
+internal/radarr/             radarr                             (v3 HTTP API)
+internal/sonarr/             sonarr                             (v3 HTTP API)
+internal/jellyfin/           jellyfin                           (HTTP API)
+internal/prowlarr/           prowlarr                           (v1 HTTP API)
+internal/bazarr/             bazarr                             (HTTP API, form-encoded writes)
 
-cmd/telegram-bot/main.go  the Telegram bot's entrypoint
-internal/telegram/        an MCP client of the server above  (go-sdk client, Claude API, Telegram)
+cmd/nautilus-bot/main.go     the Telegram bot's entrypoint
+internal/telegram/           an MCP client of the server above  (go-sdk client, Claude API, Telegram)
 ```
 
 The bot is outside the layering on purpose: it imports nothing from
@@ -153,7 +153,7 @@ because an operator who sets it believes something happened. Jellyfin was that
 case until its first write, and the switch arrived with it.
 
 **Which means the environment must be complete before `New()` is called.**
-`cmd/server/main.go` loads the `.env` first for exactly that reason: a variable
+`cmd/nautilus-server/main.go` loads the `.env` first for exactly that reason: a variable
 that arrives after registration changes nothing, because the tool it would have
 enabled was already not created. `internal/dotenv` never overwrites a variable
 that is already set, so the file is a fallback for a binary launched with no
