@@ -27,11 +27,6 @@ func TestCommandArgs(t *testing.T) {
 		{logsArgs, "jellyfin lots", "error"},
 		{logsArgs, "jellyfin -5", "error"},
 		{logsArgs, "jellyfin sonarr 50", "error"},
-		{containerArgs, "sonarr", "map[container:sonarr]"},
-		{containerArgs, "", "error"},
-		{containerArgs, "sonarr radarr", "error"},
-		{termArgs, "Duna 2021", "map[term:Duna 2021]"},
-		{termArgs, "", "error"},
 	} {
 		got, err := tc.args(tc.rest)
 		s := fmt.Sprint(got)
@@ -106,7 +101,7 @@ func (f *fakeBotAPI) texts() string {
 }
 
 // newCommandServer registers tools by the names the commands call, echoing the
-// arguments each one got. sonarr_series_lookup is left out, as on a server
+// arguments each one got. sonarr_queue_status is left out, as on a server
 // without Sonarr.
 func newCommandServer(t *testing.T) (url string, restarts *atomic.Int32) {
 	t.Helper()
@@ -124,7 +119,7 @@ func newCommandServer(t *testing.T) (url string, restarts *atomic.Int32) {
 	}
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	sdk.AddTool(server, &sdk.Tool{Name: "docker_container_logs", Annotations: read}, echo)
-	sdk.AddTool(server, &sdk.Tool{Name: "radarr_movie_lookup", Annotations: read}, echo)
+	sdk.AddTool(server, &sdk.Tool{Name: "radarr_queue_status", Annotations: read}, echo)
 	sdk.AddTool(server, &sdk.Tool{Name: "docker_container_restart", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(true)}},
 		func(_ context.Context, req *sdk.CallToolRequest, in args) (*sdk.CallToolResult, any, error) {
 			if pending, err := confirmed(req, "Restart the container "+in.Container+"?", "fp-"+in.Container); pending != nil || err != nil {
@@ -209,10 +204,10 @@ func TestBotLogsCommandForAdmin(t *testing.T) {
 func TestCommandSkipsUnregisteredTool(t *testing.T) {
 	b, api, _, _ := newCommandBot(t, "")
 
-	runCommandText(b, 42, "/search Duna 2021")
+	runCommandText(b, 42, "/queue")
 	got := api.texts()
-	if !strings.Contains(got, "radarr_movie_lookup container= tail=0 term=Duna 2021") {
-		t.Errorf("the lookup did not get the whole title: %s", got)
+	if !strings.Contains(got, "radarr_queue_status container=") {
+		t.Errorf("the registered tool did not run: %s", got)
 	}
 	if strings.Contains(got, "não tem") || strings.Count(got, "---") != 0 {
 		t.Errorf("a tool the server lacks was reported instead of skipped: %s", got)
@@ -228,41 +223,15 @@ func TestCommandWithoutArgumentShowsUsage(t *testing.T) {
 	}
 }
 
-func TestRestartCommandRefusedForUser(t *testing.T) {
+func TestAdminOnlyToolRefusedForUser(t *testing.T) {
 	b, api, asked, restarts := newCommandBot(t, "y")
 
-	runCommandText(b, 42, "/restart jellyfin")
+	cmd := command{name: "restart", tools: []string{"docker_container_restart"}}
+	b.runCommand(context.Background(), 1, 42, "", cmd, "")
 	if restarts.Load() != 0 || len(asked.sent) != 0 {
 		t.Fatalf("a user's restart got through: %d restarts, approvals %v", restarts.Load(), asked.sent)
 	}
 	if got := api.texts(); !strings.Contains(got, "/restart é só para os administradores") {
 		t.Errorf("the refusal was not sent: %s", got)
-	}
-}
-
-func TestRestartCommandAsksAdmin(t *testing.T) {
-	b, api, asked, restarts := newCommandBot(t, "y", 42)
-
-	runCommandText(b, 42, "/restart jellyfin")
-	if restarts.Load() != 1 {
-		t.Fatalf("an admin's approved restart did not run: %d restarts", restarts.Load())
-	}
-	if len(asked.sent) != 1 || !strings.Contains(asked.sent[0], "Restart the container jellyfin?") {
-		t.Errorf("approval question: %v", asked.sent)
-	}
-	if got := api.texts(); !strings.Contains(got, "jellyfin is running again") {
-		t.Errorf("the result was not sent: %s", got)
-	}
-}
-
-func TestRestartCommandDeclined(t *testing.T) {
-	b, api, _, restarts := newCommandBot(t, "n", 42)
-
-	runCommandText(b, 42, "/restart jellyfin")
-	if restarts.Load() != 0 {
-		t.Fatalf("a declined restart ran")
-	}
-	if got := api.texts(); !strings.Contains(got, "declined") {
-		t.Errorf("the decline was not reported: %s", got)
 	}
 }

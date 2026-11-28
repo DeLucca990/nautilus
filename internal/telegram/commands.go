@@ -24,13 +24,8 @@ var toolCommands = []command{
 	{name: "docker", description: "Status dos containers", tools: []string{"docker_container_status"}},
 	{name: "logs", description: "Últimas linhas do log de um container", tools: []string{"docker_container_logs"},
 		usage: "<container> [linhas]", args: logsArgs},
-	{name: "restart", description: "Reinicia um container (admins)", tools: []string{"docker_container_restart"},
-		usage: "<container>", args: containerArgs},
 	{name: "queue", description: "Filas de download do Radarr e do Sonarr", tools: []string{"radarr_queue_status", "sonarr_queue_status"}},
-	{name: "missing", description: "Episódios que faltam no Sonarr", tools: []string{"sonarr_missing_episodes"}},
 	{name: "sessions", description: "Quem está assistindo no Jellyfin", tools: []string{"jellyfin_active_sessions"}},
-	{name: "search", description: "Procura um filme ou uma série no Radarr e no Sonarr", tools: []string{"radarr_movie_lookup", "sonarr_series_lookup"},
-		usage: "<título>", args: termArgs},
 }
 
 var otherCommands = []command{
@@ -93,24 +88,6 @@ func logsArgs(rest string) (map[string]any, error) {
 		args["tail"] = lines
 	}
 	return args, nil
-}
-
-func containerArgs(rest string) (map[string]any, error) {
-	fields := strings.Fields(rest)
-	switch {
-	case len(fields) == 0:
-		return nil, errors.New("Diga qual container.")
-	case len(fields) > 1:
-		return nil, errors.New("Um container por vez.")
-	}
-	return map[string]any{"container": fields[0]}, nil
-}
-
-func termArgs(rest string) (map[string]any, error) {
-	if rest == "" {
-		return nil, errors.New("Diga o que procurar.")
-	}
-	return map[string]any{"term": rest}, nil
 }
 
 func helpText(llm, admin bool) string {

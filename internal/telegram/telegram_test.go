@@ -182,7 +182,7 @@ func TestParseCommand(t *testing.T) {
 		"  /help":                        {"help", "", ""},
 		"/logs jellyfin 50":              {"logs", "", "jellyfin 50"},
 		"/logs@nautilus_bot   jellyfin ": {"logs", "nautilus_bot", "jellyfin"},
-		"/search\nDuna 2021":             {"search", "", "Duna 2021"},
+		"/logs\njellyfin":                {"logs", "", "jellyfin"},
 	} {
 		if name, target, rest := parseCommand(in); name != want[0] || target != want[1] || rest != want[2] {
 			t.Errorf("parseCommand(%q) = %q, %q, %q, want %q, %q, %q", in, name, target, rest, want[0], want[1], want[2])

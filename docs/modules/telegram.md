@@ -214,11 +214,8 @@ being down does not make the bot unhealthy.
 | `/memory` | `system_memory_stats` |
 | `/docker` | `docker_container_status` |
 | `/logs <container> [lines]` | `docker_container_logs` — the last 100 lines unless a number follows |
-| `/restart <container>` | `docker_container_restart` — admins only, and asks first |
 | `/queue` | `radarr_queue_status`, `sonarr_queue_status` — whichever the server registered |
-| `/missing` | `sonarr_missing_episodes`, across the whole library |
 | `/sessions` | `jellyfin_active_sessions` |
-| `/search <title>` | `radarr_movie_lookup`, `sonarr_series_lookup` — whichever the server registered |
 | `/digest` | the [daily digest](#the-daily-digest), now |
 | `/cost` | what Claude has cost today, in 7 and in 30 days — see [Spending](#spending-cost-and-the-daily-budget) |
 | `/reset` | forgets the conversation |
@@ -229,19 +226,19 @@ No model is involved: a command calls the tool and prints what it returns, in
 keep working when the Anthropic API does not. Output longer than four messages
 arrives as a `.txt` file instead.
 
-What follows a command is its argument — `/logs jellyfin 50`, `/search dune
-2021` — and goes to the tool as it is written; whether that container or title
-exists is the server's to answer. A command that needs one and was sent
+What follows a command is its argument — `/logs jellyfin 50` — and goes to
+the tool as it is written; whether that container exists is the server's to
+answer. A command that needs one and was sent
 without it, as Telegram's menu sends it, answers with its usage and calls
 nothing. Any text after a command that takes none is ignored.
 
-A command that changes something is no shortcut past the rules for plain
-words: `/restart` is refused, before the server is asked, for anyone not in
-`TELEGRAM_ADMIN_USER_IDS`, and for an admin the server shows its approval as
-it would to Claude. Both are logged the same way: `user 11111111 (Ana Lima) →
-docker_container_restart`, or `… refused: admin only`. And it exists only
-where the server registered `docker_container_restart`, which takes
-`NAUTILUS_ALLOW_CONTAINER_NAMES`.
+Every command only reads. Restarting a container, looking up a title or
+listing missing episodes is asked in plain words — *reinicia o jellyfin*,
+*procura Duna 2021* — and goes to Claude, under the same admin rule and
+approvals as anything else. The admin rule holds for commands too:
+`/logs nautilus-bot` is refused, before the server is asked, for anyone not in
+`TELEGRAM_ADMIN_USER_IDS`. A command is logged as Claude's calls are:
+`user 11111111 (Ana Lima) → docker_container_logs`, or `… refused: admin only`.
 
 ### Plain words
 
