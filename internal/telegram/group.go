@@ -31,6 +31,30 @@ func addressed(msg *models.Message, username string, botID int64) (string, bool)
 	return "", false
 }
 
+func replied(msg *models.Message, botID int64) string {
+	r := msg.ReplyToMessage
+	if r == nil || r.ForumTopicCreated != nil {
+		return ""
+	}
+
+	text := r.Text
+	if text == "" {
+		text = r.Caption
+	}
+	if msg.Quote != nil && msg.Quote.Text != "" {
+		text = msg.Quote.Text
+	}
+	if text = strings.TrimSpace(text); text == "" {
+		return ""
+	}
+
+	from := `from="user" name="` + escape(speaker(r)) + `"`
+	if r.From != nil && r.From.ID == botID {
+		from = `from="bot"`
+	}
+	return "<reply_to " + from + ">\n" + escape(text) + "\n</reply_to>\n\n"
+}
+
 func speaker(msg *models.Message) string {
 	if msg.From == nil {
 		return "?"

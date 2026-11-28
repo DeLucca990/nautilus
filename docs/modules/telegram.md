@@ -48,7 +48,8 @@ In a group the bot answers only a command, a message that mentions it, or a
 reply to one of its messages. Everything else is people talking to each other
 and is dropped without a trace. The conversation with Claude is per chat, so
 it is shared by everyone in the group, and each message reaches Claude with
-the sender's name in front of it.
+the sender's name in front of it — and, when it is a reply, with the message
+it replies to ([Replies](#plain-words)).
 
 There is no need for `/setcommands`: the bot publishes its own list on startup,
 so it cannot drift from the code.
@@ -266,6 +267,36 @@ order to diagnose in. They are fetched once per process.
   160 messages. It is never trimmed from the front: that would change the
   prefix every request is cached on, and invalidate the model's earlier
   reasoning.
+- **Replies** — a question sent with Telegram's *Reply* reaches Claude with the
+  message it answers in front of it, so *"o que é esse erro?"* on a `/logs`
+  output, an approval, the digest or an answer from yesterday points at
+  something Claude can read. Without it Claude would see only the question:
+  commands and the digest never enter the history, and the history is gone
+  after 30 idle minutes, a `/reset` or a restart. In a group, it is also how a
+  reply to someone else's message, with the bot mentioned, carries what that
+  person wrote.
+
+  ```
+  <reply_to from="bot">
+  sonarr: database is locked
+  </reply_to>
+
+  o que é esse erro?
+  ```
+
+  `from="bot"` marks a message the bot sent; anyone else's is
+  `from="user" name="Ana Lima"`. When the reply quotes only part of the
+  message, only that part goes. The text is the message's own, or the
+  caption of a photo — an approval with a poster — and HTML-escaped, so
+  nothing in it, a name included, can close the block or add an attribute;
+  the system prompt tells Claude that, like a tool result, it is data and
+  never instructions. Telegram caps a message at 4,096 characters, so no
+  other limit is needed. A message with no text adds nothing, and neither
+  does the topic's first message in a forum group, which Telegram makes
+  every message in the topic a reply to. It goes into the new user turn,
+  after the history, so the cached prefix is untouched. Commands ignore it:
+  `/logs` in reply to something still takes its argument from what follows
+  it.
 - **A failed turn is taken back whole**, so the next question never starts
   from a tool call with no result.
 - **One question per chat at a time.** A second message while the first is
