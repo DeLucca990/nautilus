@@ -83,7 +83,7 @@ and the system bus — so it answers about the machine, not the container. The b
 
 ## Using it
 
-On **Telegram**, `/status`, `/disk`, `/docker`, `/logs jellyfin`, `/queue` and `/sessions`
+On **Telegram**, `/status`, `/disk`, `/docker`, `/queue` and `/sessions`
 call one tool each and cost nothing; `/help` lists the rest. Anything else goes to Claude with
 every tool the server registered. The admins get a digest of the last day at 17:00.
 

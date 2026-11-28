@@ -15,30 +15,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestCommandArgs(t *testing.T) {
-	for _, tc := range []struct {
-		args func(string) (map[string]any, error)
-		rest string
-		want string // fmt of the arguments, or "error"
-	}{
-		{logsArgs, "jellyfin", "map[container:jellyfin]"},
-		{logsArgs, "jellyfin 50", "map[container:jellyfin tail:50]"},
-		{logsArgs, "", "error"},
-		{logsArgs, "jellyfin lots", "error"},
-		{logsArgs, "jellyfin -5", "error"},
-		{logsArgs, "jellyfin sonarr 50", "error"},
-	} {
-		got, err := tc.args(tc.rest)
-		s := fmt.Sprint(got)
-		if err != nil {
-			s = "error"
-		}
-		if s != tc.want {
-			t.Errorf("%q: got %s (%v), want %s", tc.rest, s, err, tc.want)
-		}
-	}
-}
-
 func TestCommandsHaveValidNames(t *testing.T) {
 	seen := map[string]bool{}
 	for _, c := range append(toolCommands, otherCommands...) {
@@ -51,10 +27,7 @@ func TestCommandsHaveValidNames(t *testing.T) {
 			t.Errorf("/%s is defined twice", c.name)
 		}
 		seen[c.name] = true
-		if (c.usage == "") != (c.args == nil) {
-			t.Errorf("/%s: a usage without arguments, or arguments without a usage", c.name)
-		}
-		if d := c.menuDescription(); len(d) < 3 || len(d) > 256 {
+		if d := c.description; len(d) < 3 || len(d) > 256 {
 			t.Errorf("/%s: Telegram takes a description of 3 to 256 characters, got %d", c.name, len(d))
 		}
 	}
@@ -100,8 +73,8 @@ func (f *fakeBotAPI) texts() string {
 	return strings.Join(f.sent, "\n---\n")
 }
 
-// newCommandServer registers tools by the names the commands call, echoing the
-// arguments each one got. sonarr_queue_status is left out, as on a server
+// newCommandServer registers read tools that echo the container they got, and
+// docker_container_restart. sonarr_queue_status is left out, as on a server
 // without Sonarr.
 func newCommandServer(t *testing.T) (url string, restarts *atomic.Int32) {
 	t.Helper()
@@ -110,11 +83,9 @@ func newCommandServer(t *testing.T) (url string, restarts *atomic.Int32) {
 
 	type args struct {
 		Container string `json:"container,omitempty"`
-		Tail      int    `json:"tail,omitempty"`
-		Term      string `json:"term,omitempty"`
 	}
 	echo := func(_ context.Context, req *sdk.CallToolRequest, in args) (*sdk.CallToolResult, any, error) {
-		text := fmt.Sprintf("%s container=%s tail=%d term=%s", req.Params.Name, in.Container, in.Tail, in.Term)
+		text := fmt.Sprintf("%s container=%s", req.Params.Name, in.Container)
 		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, nil, nil
 	}
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
@@ -165,40 +136,9 @@ func newCommandBot(t *testing.T, press string, admins ...int64) (*Bot, *fakeBotA
 }
 
 func runCommandText(b *Bot, userID int64, text string) {
-	name, _, rest := parseCommand(text)
+	name, _ := parseCommand(text)
 	cmd, _ := findCommand(name)
-	b.runCommand(context.Background(), 1, userID, "", cmd, rest)
-}
-
-func TestCommandPassesItsArgument(t *testing.T) {
-	b, api, _, _ := newCommandBot(t, "")
-
-	runCommandText(b, 42, "/logs jellyfin 50")
-	if got := api.texts(); !strings.Contains(got, "docker_container_logs container=jellyfin tail=50") {
-		t.Errorf("the argument did not reach the tool: %s", got)
-	}
-}
-
-func TestBotLogsCommandRefusedForUser(t *testing.T) {
-	b, api, _, _ := newCommandBot(t, "")
-
-	runCommandText(b, 42, "/logs Nautilus-Bot 50")
-	got := api.texts()
-	if strings.Contains(got, "container=Nautilus-Bot") {
-		t.Fatalf("a user read the bot's logs: %s", got)
-	}
-	if !strings.Contains(got, "Os logs do nautilus-bot são só para os administradores") {
-		t.Errorf("the refusal was not sent: %s", got)
-	}
-}
-
-func TestBotLogsCommandForAdmin(t *testing.T) {
-	b, api, _, _ := newCommandBot(t, "", 42)
-
-	runCommandText(b, 42, "/logs nautilus-bot 50")
-	if got := api.texts(); !strings.Contains(got, "docker_container_logs container=nautilus-bot tail=50") {
-		t.Errorf("an admin did not get the bot's logs: %s", got)
-	}
+	b.runCommand(context.Background(), 1, userID, "", cmd)
 }
 
 func TestCommandSkipsUnregisteredTool(t *testing.T) {
@@ -214,20 +154,11 @@ func TestCommandSkipsUnregisteredTool(t *testing.T) {
 	}
 }
 
-func TestCommandWithoutArgumentShowsUsage(t *testing.T) {
-	b, api, _, _ := newCommandBot(t, "")
-
-	runCommandText(b, 42, "/logs")
-	if got := api.texts(); !strings.Contains(got, "Uso: <code>/logs &lt;container&gt; [linhas]</code>") {
-		t.Errorf("no usage line: %s", got)
-	}
-}
-
 func TestAdminOnlyToolRefusedForUser(t *testing.T) {
 	b, api, asked, restarts := newCommandBot(t, "y")
 
 	cmd := command{name: "restart", tools: []string{"docker_container_restart"}}
-	b.runCommand(context.Background(), 1, 42, "", cmd, "")
+	b.runCommand(context.Background(), 1, 42, "", cmd)
 	if restarts.Load() != 0 || len(asked.sent) != 0 {
 		t.Fatalf("a user's restart got through: %d restarts, approvals %v", restarts.Load(), asked.sent)
 	}

@@ -174,18 +174,17 @@ func TestHTMLCutsLongLines(t *testing.T) {
 }
 
 func TestParseCommand(t *testing.T) {
-	for in, want := range map[string][3]string{
-		"/status":                        {"status", "", ""},
-		"/Status@nautilus_bot":           {"status", "nautilus_bot", ""},
-		"/queue now":                     {"queue", "", "now"},
-		"is the disk full?":              {"", "", ""},
-		"  /help":                        {"help", "", ""},
-		"/logs jellyfin 50":              {"logs", "", "jellyfin 50"},
-		"/logs@nautilus_bot   jellyfin ": {"logs", "nautilus_bot", "jellyfin"},
-		"/logs\njellyfin":                {"logs", "", "jellyfin"},
+	for in, want := range map[string][2]string{
+		"/status":                  {"status", ""},
+		"/Status@nautilus_bot":     {"status", "nautilus_bot"},
+		"/queue now":               {"queue", ""},
+		"is the disk full?":        {"", ""},
+		"  /help":                  {"help", ""},
+		"/queue@nautilus_bot now ": {"queue", "nautilus_bot"},
+		"/queue\nnow":              {"queue", ""},
 	} {
-		if name, target, rest := parseCommand(in); name != want[0] || target != want[1] || rest != want[2] {
-			t.Errorf("parseCommand(%q) = %q, %q, %q, want %q, %q, %q", in, name, target, rest, want[0], want[1], want[2])
+		if name, target := parseCommand(in); name != want[0] || target != want[1] {
+			t.Errorf("parseCommand(%q) = %q, %q, want %q, %q", in, name, target, want[0], want[1])
 		}
 	}
 }

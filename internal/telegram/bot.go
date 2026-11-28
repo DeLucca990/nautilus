@@ -74,7 +74,7 @@ func (b *Bot) Run(ctx context.Context) {
 
 	var cmds []models.BotCommand
 	for _, c := range append(toolCommands, otherCommands...) {
-		cmds = append(cmds, models.BotCommand{Command: c.name, Description: c.menuDescription()})
+		cmds = append(cmds, models.BotCommand{Command: c.name, Description: c.description})
 	}
 	if _, err := b.tg.SetMyCommands(ctx, &bot.SetMyCommandsParams{Commands: cmds}); err != nil {
 		log.Printf("telegram: could not publish the command list: %v", err)
@@ -171,7 +171,7 @@ func (b *Bot) onText(ctx context.Context, msg *models.Message) {
 	text, _ := addressed(msg, b.username, b.tg.ID())
 	admin := b.cfg.IsAdmin(msg.From.ID)
 
-	name, _, rest := parseCommand(text)
+	name, _ := parseCommand(text)
 	switch name {
 	case "":
 		if msg.Chat.Type != models.ChatTypePrivate {
@@ -198,20 +198,11 @@ func (b *Bot) onText(ctx context.Context, msg *models.Message) {
 			b.sendHTML(ctx, chatID, helpText(b.agent != nil, admin))
 			return
 		}
-		b.runCommand(ctx, chatID, msg.From.ID, speaker(msg), cmd, rest)
+		b.runCommand(ctx, chatID, msg.From.ID, speaker(msg), cmd)
 	}
 }
 
-func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName string, cmd command, rest string) {
-	var args map[string]any
-	if cmd.args != nil {
-		var err error
-		if args, err = cmd.args(rest); err != nil {
-			b.sendHTML(ctx, chatID, "⚠️ "+escape(err.Error())+"\n\nUso: <code>"+escape(cmd.usageLine())+"</code>")
-			return
-		}
-	}
-
+func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName string, cmd command) {
 	stop := b.typing(ctx, chatID)
 	defer stop()
 
@@ -235,14 +226,9 @@ func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName str
 			b.sendHTML(ctx, chatID, "/"+cmd.name+" é só para os administradores deste bot.")
 			continue
 		}
-		if !admin && botLogs(name, args) {
-			log.Printf("%s → %s %s refused: admin only", who(r), name, botContainer)
-			b.sendHTML(ctx, chatID, "Os logs do "+botContainer+" são só para os administradores deste bot.")
-			continue
-		}
 
 		log.Printf("%s → %s", who(r), name)
-		text, isError, err := b.mcp.Call(ctx, name, args)
+		text, isError, err := b.mcp.Call(ctx, name, nil)
 		if err != nil {
 			b.sendError(ctx, chatID, err)
 			continue

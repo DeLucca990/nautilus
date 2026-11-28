@@ -213,7 +213,6 @@ being down does not make the bot unhealthy.
 | `/disk` | `system_disk_usage` |
 | `/memory` | `system_memory_stats` |
 | `/docker` | `docker_container_status` |
-| `/logs <container> [lines]` | `docker_container_logs` — the last 100 lines unless a number follows |
 | `/queue` | `radarr_queue_status`, `sonarr_queue_status` — whichever the server registered |
 | `/sessions` | `jellyfin_active_sessions` |
 | `/digest` | the [daily digest](#the-daily-digest), now |
@@ -226,19 +225,14 @@ No model is involved: a command calls the tool and prints what it returns, in
 keep working when the Anthropic API does not. Output longer than four messages
 arrives as a `.txt` file instead.
 
-What follows a command is its argument — `/logs jellyfin 50` — and goes to
-the tool as it is written; whether that container exists is the server's to
-answer. A command that needs one and was sent
-without it, as Telegram's menu sends it, answers with its usage and calls
-nothing. Any text after a command that takes none is ignored.
+No command takes an argument: text after one is ignored, so `/queue agora` is
+`/queue`.
 
-Every command only reads. Restarting a container, looking up a title or
-listing missing episodes is asked in plain words — *reinicia o jellyfin*,
-*procura Duna 2021* — and goes to Claude, under the same admin rule and
-approvals as anything else. The admin rule holds for commands too:
-`/logs nautilus-bot` is refused, before the server is asked, for anyone not in
-`TELEGRAM_ADMIN_USER_IDS`. A command is logged as Claude's calls are:
-`user 11111111 (Ana Lima) → docker_container_logs`, or `… refused: admin only`.
+Every command only reads. Reading a container's logs, restarting it, looking
+up a title or listing missing episodes is asked in plain words — *mostra os
+logs do sonarr*, *reinicia o jellyfin*, *procura Duna 2021* — and goes to
+Claude, under the same admin rule and approvals as anything else. A command is
+logged as Claude's calls are: `user 11111111 (Ana Lima) → nautilus_overview`.
 
 ### Plain words
 
@@ -265,7 +259,7 @@ order to diagnose in. They are fetched once per process.
   prefix every request is cached on, and invalidate the model's earlier
   reasoning.
 - **Replies** — a question sent with Telegram's *Reply* reaches Claude with the
-  message it answers in front of it, so *"o que é esse erro?"* on a `/logs`
+  message it answers in front of it, so *"o que é esse erro?"* on a `/status`
   output, an approval, the digest or an answer from yesterday points at
   something Claude can read. Without it Claude would see only the question:
   commands and the digest never enter the history, and the history is gone
@@ -291,9 +285,7 @@ order to diagnose in. They are fetched once per process.
   other limit is needed. A message with no text adds nothing, and neither
   does the topic's first message in a forum group, which Telegram makes
   every message in the topic a reply to. It goes into the new user turn,
-  after the history, so the cached prefix is untouched. Commands ignore it:
-  `/logs` in reply to something still takes its argument from what follows
-  it.
+  after the history, so the cached prefix is untouched. Commands ignore it.
 - **A failed turn is taken back whole**, so the next question never starts
   from a tool call with no result.
 - **One question per chat at a time.** A second message while the first is
@@ -328,7 +320,7 @@ way they are billed: fresh input, input read from the cache (the tool list,
 the system prompt and the history, at a fraction of the price), input written
 to it, and output, which includes the thinking. A turn that fails after some
 steps says what those cost, under the error: *"gasto antes da falha: ≈ US$
-…"*. A command (`/status`, `/logs`) calls no model and has no footer.
+…"*. A command (`/status`, `/disk`) calls no model and has no footer.
 
 In the journal, each tool Claude calls is one line, and each question ends with
 one line saying whether it was answered and what it cost:

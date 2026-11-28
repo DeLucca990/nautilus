@@ -1,8 +1,6 @@
 package telegram
 
 import (
-	"errors"
-	"strconv"
 	"strings"
 	"unicode"
 )
@@ -13,8 +11,6 @@ type command struct {
 	name        string
 	description string
 	tools       []string
-	usage       string
-	args        func(rest string) (map[string]any, error)
 }
 
 var toolCommands = []command{
@@ -22,8 +18,6 @@ var toolCommands = []command{
 	{name: "disk", description: "Uso de disco e inodes", tools: []string{"system_disk_usage"}},
 	{name: "memory", description: "Memória e swap", tools: []string{"system_memory_stats"}},
 	{name: "docker", description: "Status dos containers", tools: []string{"docker_container_status"}},
-	{name: "logs", description: "Últimas linhas do log de um container", tools: []string{"docker_container_logs"},
-		usage: "<container> [linhas]", args: logsArgs},
 	{name: "queue", description: "Filas de download do Radarr e do Sonarr", tools: []string{"radarr_queue_status", "sonarr_queue_status"}},
 	{name: "sessions", description: "Quem está assistindo no Jellyfin", tools: []string{"jellyfin_active_sessions"}},
 }
@@ -44,57 +38,24 @@ func findCommand(name string) (command, bool) {
 	return command{}, false
 }
 
-func parseCommand(text string) (name, target, rest string) {
+func parseCommand(text string) (name, target string) {
 	text = strings.TrimSpace(text)
 	if !strings.HasPrefix(text, "/") {
-		return "", "", ""
+		return "", ""
 	}
 	name = text[1:]
 	if i := strings.IndexFunc(name, unicode.IsSpace); i >= 0 {
-		name, rest = name[:i], strings.TrimSpace(name[i:])
+		name = name[:i]
 	}
 	name, target, _ = strings.Cut(name, "@")
-	return strings.ToLower(name), target, rest
-}
-
-func (c command) usageLine() string {
-	if c.usage == "" {
-		return "/" + c.name
-	}
-	return "/" + c.name + " " + c.usage
-}
-
-func (c command) menuDescription() string {
-	if c.usage == "" {
-		return c.description
-	}
-	return c.description + " · " + c.usage
-}
-
-func logsArgs(rest string) (map[string]any, error) {
-	fields := strings.Fields(rest)
-	switch {
-	case len(fields) == 0:
-		return nil, errors.New("Diga de qual container.")
-	case len(fields) > 2:
-		return nil, errors.New("Um container por vez, e o número de linhas depois dele.")
-	}
-	args := map[string]any{"container": fields[0]}
-	if len(fields) == 2 {
-		lines, err := strconv.Atoi(fields[1])
-		if err != nil || lines <= 0 {
-			return nil, errors.New("O número de linhas tem que ser um inteiro positivo.")
-		}
-		args["tail"] = lines
-	}
-	return args, nil
+	return strings.ToLower(name), target
 }
 
 func helpText(llm, admin bool) string {
 	var b strings.Builder
 	b.WriteString("<b>Nautilus</b>\n\n")
 	for _, c := range append(toolCommands, otherCommands...) {
-		b.WriteString(escape(c.usageLine()) + " — " + escape(c.description) + "\n")
+		b.WriteString("/" + c.name + " — " + escape(c.description) + "\n")
 	}
 	if llm {
 		example, limit := "reinicia o jellyfin", ""
