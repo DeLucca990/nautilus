@@ -177,7 +177,7 @@ func (b *Bot) onText(ctx context.Context, msg *models.Message) {
 		if msg.Chat.Type != models.ChatTypePrivate {
 			text = speaker(msg) + ": " + text
 		}
-		b.ask(ctx, chatID, msg.From.ID, speaker(msg), text)
+		b.ask(ctx, chatID, msg.From.ID, speaker(msg), replied(msg, b.tg.ID())+text)
 	case "start", "help":
 		b.sendHTML(ctx, chatID, helpText(b.agent != nil, admin))
 	case "reset":
