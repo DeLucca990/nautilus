@@ -9,10 +9,8 @@ import (
 	"strings"
 )
 
-// The queue is the one Radarr view where "it is working on it" and "it has been
-// stuck for two days" look identical at a glance: both are a row with a title
-// and a progress bar. The difference is whether the download client still
-// reports a time remaining, so that is what this file makes explicit.
+// A working download and one stuck for two days look the same in the queue. The difference
+// is whether the download client still reports a time remaining.
 
 // How many queue rows to ask for. Radarr pages the queue at 10 by default,
 // which would silently hide most of a busy queue.
@@ -60,10 +58,8 @@ type Queue struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetQueue returns everything the download queue is working on, worst first.
-// Unknown items — what the download client holds that Radarr cannot match to a
-// movie — are included: they occupy the client and are exactly what someone
-// would want to clear out.
+// Unknown items, which the download client holds and Radarr cannot match to a movie, are
+// included: they are exactly what someone would want to clear out.
 func GetQueue(ctx context.Context) (Queue, error) {
 	c, err := newClient()
 	if err != nil {
@@ -120,7 +116,6 @@ func GetQueue(ctx context.Context) (Queue, error) {
 	return q, nil
 }
 
-// queueSeverity ranks items for display order. Lower sorts first.
 func queueSeverity(i QueueItem) int {
 	switch {
 	case i.Status == "failed", i.TrackedState == "failed", i.TrackedStatus == "error":
@@ -144,8 +139,7 @@ func queueSeverity(i QueueItem) int {
 	}
 }
 
-// Built here rather than in the renderer so that
-// the overview sees them too.
+// Built here rather than in the renderer so that the overview sees them too.
 func queueWarnings(items []QueueItem) []string {
 	var out []string
 	for _, i := range items {
@@ -186,8 +180,6 @@ func queueWarnings(items []QueueItem) []string {
 	return out
 }
 
-// reason appends whatever Radarr recorded, if anything. The status alone says
-// something is wrong; the message says what.
 func reason(i QueueItem) string {
 	switch {
 	case i.ErrorMessage != "":
@@ -199,9 +191,7 @@ func reason(i QueueItem) string {
 	}
 }
 
-// displayName prefers the movie, because that is what a person asked for. The
-// release name is the fallback for items the download client holds and Radarr
-// cannot match.
+// The release name is the fallback for items Radarr cannot match to a movie.
 func (i QueueItem) displayName() string {
 	switch {
 	case i.Movie != "" && i.Year > 0:
@@ -215,16 +205,10 @@ func (i QueueItem) displayName() string {
 	}
 }
 
-// DisplayName is the queue item as a person would name it — used in the
-// confirmation a human reads before a removal.
 func (i QueueItem) DisplayName() string { return i.displayName() }
 
-// FindQueueItem resolves a queue id against the queue as it is right now.
-//
-// It is called before a removal and again after the user approves it, so the
-// fingerprint is computed from live state on both passes: a queue that changed
-// in between produces a different fingerprint and the removal is refused rather
-// than applied to whatever now holds that id.
+// FindQueueItem reads the live queue, before the question and again after the
+// approval, so an id that now belongs to another download is refused.
 func FindQueueItem(ctx context.Context, id int) (QueueItem, error) {
 	q, err := GetQueue(ctx)
 	if err != nil {
@@ -323,8 +307,6 @@ func RemoveFromQueue(ctx context.Context, item QueueItem, opts RemoveOptions) (R
 
 	return res, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type queueRecordJSON struct {
 	ID      int  `json:"id"`

@@ -8,18 +8,9 @@ import (
 	"time"
 )
 
-// "The subtitle is out of sync" has two fixes, and which one applies depends
-// on how it is out:
-//
-//   - drifting, or off by a different amount in different places — the
-//     subtitle was made for another cut or frame rate. Syncing aligns it to the
-//     audio track, which is what Bazarr's sync does (ffsubsync underneath).
-//   - off by the same amount the whole way through — a constant shift fixes
-//     it exactly, and costs nothing, where an audio sync takes a minute of CPU
-//     and can still guess wrong on a quiet film.
-//
-// Both rewrite the subtitle file in place. Neither can touch a track embedded
-// in the video: that is part of the container, not a file Bazarr owns.
+// Aligning to the audio fixes a subtitle that drifts; a constant shift fixes one that
+// is off by the same amount throughout, exactly and without the CPU cost. Neither
+// can touch a track embedded in the video.
 
 // Sync can run a while on a long film: it decodes the whole audio track.
 const syncTimeout = 5 * time.Minute
@@ -36,7 +27,6 @@ type SyncRequest struct {
 	ShiftMs  int // 0 means align to the audio
 }
 
-// SyncPlan is the resolved operation.
 type SyncPlan struct {
 	Kind      string `json:"kind" jsonschema:"movie or episode"`
 	Title     string `json:"title"`
@@ -56,7 +46,6 @@ type SyncResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanSync finds the subtitle file a sync or shift would rewrite.
 func PlanSync(ctx context.Context, req SyncRequest) (SyncPlan, error) {
 	if err := req.Validate(); err != nil {
 		return SyncPlan{}, err
@@ -141,7 +130,6 @@ func PlanSync(ctx context.Context, req SyncRequest) (SyncPlan, error) {
 	return p, nil
 }
 
-// Sync rewrites the planned subtitle file.
 func Sync(ctx context.Context, p SyncPlan) (SyncResult, error) {
 	c, err := newClient()
 	if err != nil {

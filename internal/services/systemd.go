@@ -69,9 +69,6 @@ type ServiceStatus struct {
 	Warnings     []string `json:"warnings,omitempty"`
 }
 
-// GetServiceStatus reports systemd service units. With no names, every service
-// unit is scanned and only those needing attention are returned unless
-// includeAll is set; naming units returns exactly those, whatever their state.
 func GetServiceStatus(ctx context.Context, names []string, includeAll bool) (ServiceStatus, error) {
 	explicit := len(names) > 0
 
@@ -133,12 +130,8 @@ func GetServiceStatus(ctx context.Context, names []string, includeAll bool) (Ser
 	return status, nil
 }
 
-// severity ranks units for display order. Lower sorts first.
-//
-// Deliberately absent: load_state "not-found". systemd carries an entry for
-// every unit anything merely references, so a stock install lists a dozen
-// never-installed ones (ypbind, plymouth) as not-found/dead forever. When a
-// missing unit genuinely matters, something tried to start it and it failed.
+// load_state "not-found" is deliberately absent: systemd carries an entry for every unit
+// anything merely references, so a stock install lists a dozen never-installed ones.
 func severity(u Unit) int {
 	switch {
 	case u.ActiveState == "failed":
@@ -160,8 +153,7 @@ func needsAttention(u Unit) bool {
 	return severity(u) < 5
 }
 
-// Built here rather than in the renderer so that
-// the overview sees them too.
+// Built here rather than in the renderer so that the overview sees them too.
 func buildWarnings(units []Unit) []string {
 	var out []string
 	for _, u := range units {

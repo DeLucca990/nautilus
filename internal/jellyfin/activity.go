@@ -9,11 +9,6 @@ import (
 	"time"
 )
 
-// Jellyfin's activity log is its own account of what happened: who signed in
-// and from where, who failed to, what was played, which scheduled task failed,
-// which plugin was updated. It is the answer to "who was watching last night"
-// and — the reason it earns a tool — "is someone trying passwords on this".
-
 const (
 	defaultActivityHours = 24
 	maxActivityHours     = 24 * 30
@@ -43,7 +38,6 @@ type Activity struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetActivity reads the activity log. Administrator-only.
 func GetActivity(ctx context.Context, hours, limit int, onlyProblems bool) (Activity, error) {
 	switch {
 	case hours <= 0:

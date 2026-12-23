@@ -37,22 +37,14 @@ const (
 	indexerTimeout = 2 * time.Minute
 )
 
-// ErrNotConfigured means the environment names no Prowlarr. Distinct from a
-// Prowlarr that is configured and unreachable, which says so explicitly.
 var ErrNotConfigured = errors.New("prowlarr is not configured on this server")
 
-// ErrUnreachable means the host answered nothing at all — down, wrong port, or
-// a firewall in between.
 var ErrUnreachable = errors.New("prowlarr is not reachable")
 
-// Configured reports whether both variables are set. The tools are registered
-// on this alone: a Prowlarr that is configured but down should produce a tool
-// call that fails with a reason, not a server that silently has no tools.
 func Configured() bool {
 	return os.Getenv(BaseURLEnv) != "" && os.Getenv(APIKeyEnv) != ""
 }
 
-// ReadOnly reports whether the operator asked for monitoring without actions.
 func ReadOnly() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(ReadOnlyEnv))) {
 	case "1", "true", "yes":
@@ -61,13 +53,10 @@ func ReadOnly() bool {
 	return false
 }
 
-// BaseURL is the normalized address, for the log line and the tool
-// descriptions. It carries no credential, so it is safe to print.
 func BaseURL() (string, error) { return normalizeBaseURL(os.Getenv(BaseURLEnv)) }
 
-// normalizeBaseURL applies the rule every service module shares: a bare http
-// host means a Prowlarr reached directly, so its own 9696 is filled in. A URL
-// that names a port, carries a path or uses https is left exactly as written.
+// A bare http host gets the service's own port, 9696. A URL that names a port, carries
+// a path or uses https is left exactly as written.
 func normalizeBaseURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -197,10 +186,8 @@ type statusError struct {
 func (e *statusError) Error() string { return e.err.Error() }
 func (e *statusError) Unwrap() error { return e.err }
 
-// apiError turns a failure into something an operator can act on. Prowlarr's
-// rejections are the Servarr shape — an array of validation failures — and
-// their messages ("Unable to connect to indexer, check the log above the
-// ValidationFailure for more details") are the answer.
+// Rejections are an array of validation failures, and their messages are the whole
+// answer, so they are kept instead of "returned 400".
 func (c *client) apiError(resp *http.Response, method, path string) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	wrap := func(err error) error { return &statusError{status: resp.StatusCode, body: raw, err: err} }
@@ -273,8 +260,6 @@ func snippet(raw []byte) string {
 	}
 	return ": " + s
 }
-
-// --- shared decoding helpers ---------------------------------------------
 
 // secondsSince ignores the zero timestamps Servarr writes for events that
 // never happened, which parse fine and would render as decades of age.

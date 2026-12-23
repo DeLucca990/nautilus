@@ -7,18 +7,11 @@ import (
 	"strings"
 )
 
-// Bazarr identifies a subtitle language by a two-letter code, and that code is
-// not always ISO 639-1. Where the standard has no code for a variant people
-// care about, Bazarr made one up: Brazilian Portuguese is "pb", Traditional
-// Chinese "zt", Latin American Spanish "ea". Sending "pt" for a Brazilian
-// subtitle is not an error — it is a request for the European one, which
-// Bazarr will happily go and find.
-//
-// So a language is never passed through as typed. It is resolved against the
-// list this Bazarr actually has, by code, three-letter code or name, and the
-// few spellings people use for the invented codes are mapped onto them.
+// Bazarr's codes are not always ISO 639-1: Brazilian Portuguese is "pb",
+// Traditional Chinese "zt", Latin American Spanish "ea". Sending "pt" for a
+// Brazilian subtitle is not an error, it fetches the European one, so a language is
+// always resolved against the list this Bazarr has.
 
-// Language is one subtitle language as Bazarr knows it.
 type Language struct {
 	Code2   string `json:"code2" jsonschema:"Bazarr's two-letter code — the one every other call takes. Not always ISO 639-1: Brazilian Portuguese is 'pb'"`
 	Code3   string `json:"code3,omitempty"`
@@ -47,7 +40,6 @@ var languageAliases = map[string]string{
 	"spanish latino":       "ea",
 }
 
-// GetLanguages lists every language this Bazarr knows, enabled or not.
 func GetLanguages(ctx context.Context) ([]Language, error) {
 	c, err := newClient()
 	if err != nil {
@@ -64,9 +56,8 @@ func (c *client) languages(ctx context.Context) ([]Language, error) {
 	return out, nil
 }
 
-// ResolveLanguage turns what someone typed into the language Bazarr means by
-// it. It refuses rather than guesses: a subtitle downloaded in the wrong
-// language is a file on disk nobody wanted.
+// ResolveLanguage refuses rather than guesses: a subtitle in the wrong language is a
+// file on disk nobody wanted.
 func ResolveLanguage(ctx context.Context, input string) (Language, error) {
 	c, err := newClient()
 	if err != nil {
@@ -133,7 +124,6 @@ func resolveLanguage(known []Language, input string) (Language, error) {
 	return Language{}, fmt.Errorf("%s", msg)
 }
 
-// languageName renders a code for a human, falling back to the code itself.
 func languageName(known []Language, code2 string) string {
 	for _, l := range known {
 		if l.Code2 == code2 {

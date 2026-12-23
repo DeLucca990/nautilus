@@ -7,16 +7,8 @@ import (
 	"strings"
 )
 
-// Searching a series already in the library is its own operation, and without it
-// the library has a one-way door: a download that is removed from the queue
-// leaves the episode monitored and missing, and the only way back is to wait for
-// Sonarr's next scheduled search. Adding the series again is not the answer —
-// Sonarr rejects that with "This series has already been added", which is the
-// correct response to the wrong request.
-//
-// Sonarr searches at three scales and they are three different commands. The
-// scale matters here in a way it never does in Radarr: "search this series" on a
-// nine-season show is several hundred grabs, and "search S03E05" is one.
+// Removing a download leaves the episode monitored and missing, and Sonarr refuses to
+// add it again, so a search is the only way back before its next scheduled one.
 
 const (
 	seriesSearchCommand  = "SeriesSearch"
@@ -24,9 +16,7 @@ const (
 	episodeSearchCommand = "EpisodeSearch"
 )
 
-// SearchScope is the resolved answer to "how much of this show". It is built
-// before the confirmation and hashed into the fingerprint, so an approval for
-// one season cannot execute against the whole series.
+// It is part of the fingerprint: an approval for one season cannot run on the whole series.
 type SearchScope struct {
 	Series Series
 
@@ -39,7 +29,6 @@ type SearchScope struct {
 	SeasonMonitored bool
 }
 
-// Describe names the scope the way the confirmation and the result both need it.
 func (s SearchScope) Describe() string {
 	switch {
 	case len(s.Episodes) > 0:
@@ -53,7 +42,6 @@ func (s SearchScope) Describe() string {
 	}
 }
 
-// Fingerprint reduces the scope to what decides the operation.
 func (s SearchScope) Fingerprint() []string {
 	parts := []string{
 		fmt.Sprint(s.Series.ID),
@@ -76,16 +64,14 @@ func (s SearchScope) Fingerprint() []string {
 	return parts
 }
 
-// SearchRequest is what the caller asked for, before anything is resolved.
 type SearchRequest struct {
 	SeriesID   int
 	Season     *int
 	EpisodeIDs []int
 }
 
-// ResolveSearch turns a request into a scope, and changes nothing. It refuses
-// anything it cannot name: a season the series does not have, or an episode id
-// belonging to a different show.
+// It refuses anything it cannot name: a season the series does not have, or an episode of
+// another show.
 func ResolveSearch(ctx context.Context, req SearchRequest) (SearchScope, error) {
 	series, err := GetSeries(ctx, req.SeriesID)
 	if err != nil {
@@ -186,9 +172,7 @@ type SearchResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Search asks Sonarr to look for releases now. It returns as soon as the job is
-// queued: the search itself runs in Sonarr and whatever it grabs shows up in the
-// download queue, which is where the outcome actually is.
+// It returns as soon as the job is queued; whatever it grabs shows up in the queue.
 func Search(ctx context.Context, scope SearchScope) (SearchResult, error) {
 	c, err := newClient()
 	if err != nil {

@@ -7,11 +7,6 @@ import (
 	"sync"
 )
 
-// Sonarr keeps its own health checks — indexers that stopped answering, a
-// download client that is unreachable, a root folder that vanished. They are
-// the reason a queue can be empty and a library can be missing half its
-// episodes while nothing looks broken from the outside.
-
 type HealthIssue struct {
 	Type    string `json:"type" jsonschema:"ok, notice, warning or error"`
 	Source  string `json:"source,omitempty" jsonschema:"the check that reported it"`
@@ -19,9 +14,7 @@ type HealthIssue struct {
 	WikiURL string `json:"wiki_url,omitempty"`
 }
 
-// Sonarr reports free space per root folder but not the size of the disk behind
-// it, so there is no percentage to give here — system_disk_usage is the tool
-// that knows that.
+// Sonarr does not report the size of the disk, so there is no percentage to give.
 type RootFolderSpace struct {
 	Path            string `json:"path"`
 	Accessible      bool   `json:"accessible"`
@@ -55,7 +48,6 @@ type Health struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetHealth reports whether Sonarr itself is in a state to do its job.
 func GetHealth(ctx context.Context) (Health, error) {
 	c, err := newClient()
 	if err != nil {
@@ -167,8 +159,6 @@ func healthWarnings(h Health) []string {
 
 	return out
 }
-
-// --- wire types -----------------------------------------------------------
 
 type systemStatusJSON struct {
 	AppName      string `json:"appName"`

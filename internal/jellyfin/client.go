@@ -38,7 +38,6 @@ var ErrNotFound = errors.New("not found")
 
 const ReadOnlyEnv = "NAUTILUS_JELLYFIN_READONLY"
 
-// ReadOnly reports whether the operator asked for monitoring without actions.
 func ReadOnly() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(ReadOnlyEnv))) {
 	case "1", "true", "yes":
@@ -232,11 +231,6 @@ func jellyfinMessage(raw []byte) string {
 	}
 	return ""
 }
-
-// --- shared decoding helpers ---------------------------------------------
-// ticksToSeconds, secondsSince, round1 and compactSeconds are unexported but
-// used across this package's other clients (the *arr health/queue tools), so
-// they stay as standalone functions rather than being folded into a caller.
 
 // Jellyfin measures anything to do with a media timeline in .NET ticks of 100
 // nanoseconds, so a two-hour film is 72000000000. Every duration this package

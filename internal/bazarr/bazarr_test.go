@@ -98,8 +98,6 @@ func TestResolveLanguageRefusesRatherThanGuesses(t *testing.T) {
 	}
 }
 
-// --- the mock ------------------------------------------------------------------
-
 type mockBazarr struct {
 	*httptest.Server
 
@@ -334,8 +332,6 @@ func dune(profileID any) map[string]any {
 	}
 }
 
-// --- health ----------------------------------------------------------------------
-
 func TestHealthSaysWhenEveryProviderIsThrottled(t *testing.T) {
 	m := newMockBazarr(t)
 	m.providers = []map[string]any{
@@ -389,8 +385,6 @@ func TestHealthWithNoProviderSaysNothingCanArrive(t *testing.T) {
 		t.Errorf("warnings = %v", h.Warnings)
 	}
 }
-
-// --- status ------------------------------------------------------------------------
 
 func TestStatusOfAMovieWithNoProfileSaysWhy(t *testing.T) {
 	m := newMockBazarr(t)
@@ -449,8 +443,6 @@ func TestUnknownMovieSaysWhatTheNumberProbablyWas(t *testing.T) {
 		t.Errorf("an unknown id should mention the TMDB mix-up, got: %v", err)
 	}
 }
-
-// --- search ------------------------------------------------------------------------
 
 func TestSearchOneLanguageSendsBazarrsCodeAndReportsWhatArrived(t *testing.T) {
 	m := newMockBazarr(t)
@@ -559,8 +551,6 @@ func TestSearchRefusesWhatItCannotDo(t *testing.T) {
 	}
 }
 
-// --- manual search -----------------------------------------------------------------
-
 func TestCandidatesKeepBazarrsTokenAndDownloadSendsItBack(t *testing.T) {
 	m := newMockBazarr(t)
 	m.movies[42] = dune(1)
@@ -648,8 +638,6 @@ func TestUnknownCandidateSaysToSearchAgain(t *testing.T) {
 	}
 }
 
-// --- sync ----------------------------------------------------------------------------
-
 func TestShiftActionIsBazarrsModSyntax(t *testing.T) {
 	cases := map[int]string{
 		2500:    "shift_offset(h=0,m=0,s=2,ms=500)",
@@ -696,8 +684,6 @@ func TestSyncRefusesAnEmbeddedTrack(t *testing.T) {
 	}
 }
 
-// --- profiles --------------------------------------------------------------------------
-
 func TestSetMovieProfileSendsTheFormAndRecomputes(t *testing.T) {
 	m := newMockBazarr(t)
 	m.movies[42] = dune(nil)
@@ -739,8 +725,6 @@ func TestResolveProfileListsWhatExists(t *testing.T) {
 	}
 }
 
-// --- providers ---------------------------------------------------------------------------
-
 func TestResetSaysWhichThrottlesWillComeBack(t *testing.T) {
 	m := newMockBazarr(t)
 	m.providers = []map[string]any{
@@ -763,8 +747,6 @@ func TestResetSaysWhichThrottlesWillComeBack(t *testing.T) {
 		t.Errorf("form = %v", form)
 	}
 }
-
-// --- errors --------------------------------------------------------------------------------
 
 func TestBadAPIKeyIsNamed(t *testing.T) {
 	newMockBazarr(t)
@@ -794,8 +776,6 @@ func TestBazarrsOwnMessageSurvives(t *testing.T) {
 		t.Fatalf("bazarr's own message should reach the caller, got: %v", err)
 	}
 }
-
-// --- helpers ---------------------------------------------------------------------------------
 
 func msDuration(ms int) time.Duration { return time.Duration(ms) * time.Millisecond }
 

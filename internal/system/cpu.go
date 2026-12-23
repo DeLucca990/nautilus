@@ -8,7 +8,6 @@ import (
 	"github.com/shirou/gopsutil/v4/cpu"
 )
 
-// CoreUsage is the breakdown of a single core, in the spirit of htop's bars.
 type CoreUsage struct {
 	Core string `json:"core"` // "cpu0", "cpu1", ...
 

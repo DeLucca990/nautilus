@@ -13,37 +13,20 @@ import (
 	"time"
 )
 
-// A manual search is the one that shows its work: every subtitle every
-// provider returned, scored, including the ones below the minimum score an
-// automatic search would have thrown away. It is the answer to "the automatic
-// search found nothing" and to "the subtitle it found is out of sync, get a
-// different one".
-//
-// Choosing one of them is where the API gets awkward. Bazarr identifies a
-// result by an opaque token — on older versions a serialized copy of the whole
-// subtitle object, kilobytes of base64 — and downloading it means handing that
-// token back. A model asked to copy kilobytes of base64 from one call into the
-// next will get one character wrong, and the failure is a confusing one. So
-// the token never leaves this server: each result is given a short id, the
-// token is kept here against it, and the download takes the short id.
-//
-// The cost is that a candidate id is only good on the process that listed it,
-// and only for a while. Bazarr keeps its own copy of the results for a limited
-// time too, so a stale id would have failed there anyway.
+// Bazarr identifies a result by an opaque token, kilobytes of base64 on older
+// versions, which a model would not copy without error. So the token stays here
+// against a short id, which is only good on this process and for a while.
 
-// How long a listed candidate stays downloadable, and how many are kept.
 const (
 	candidateTTL = 30 * time.Minute
 	maxCached    = 2000
 )
 
-// Default and ceiling for how many candidates a listing returns.
 const (
 	defaultCandidateLimit = 15
 	maxCandidateLimit     = 50
 )
 
-// Candidate is one subtitle a provider offered.
 type Candidate struct {
 	ID string `json:"id" jsonschema:"what bazarr_subtitle_download takes to fetch this one"`
 
@@ -58,7 +41,6 @@ type Candidate struct {
 	URL         string   `json:"url,omitempty"`
 }
 
-// Candidates is the result of one manual search.
 type Candidates struct {
 	Kind      string `json:"kind" jsonschema:"movie or episode"`
 	Title     string `json:"title"`
@@ -76,7 +58,6 @@ type Candidates struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// cachedCandidate is everything needed to download a candidate later.
 type cachedCandidate struct {
 	Candidate
 
@@ -143,7 +124,6 @@ func candidateID(scope, provider, token string) string {
 	return hex.EncodeToString(h[:])[:8]
 }
 
-// GetCandidates runs a manual search for one movie or one episode.
 func GetCandidates(ctx context.Context, t Target, language string, limit int) (Candidates, error) {
 	if err := t.Validate(); err != nil {
 		return Candidates{}, err
@@ -304,7 +284,6 @@ func GetCandidates(ctx context.Context, t Target, language string, limit int) (C
 	return out, nil
 }
 
-// DownloadPlan is a candidate resolved from its id.
 type DownloadPlan struct {
 	Candidate
 
@@ -321,7 +300,6 @@ type DownloadPlan struct {
 // language are different subtitles.
 func (p DownloadPlan) Token() string { return p.cached.token }
 
-// PlanDownload resolves a candidate id from an earlier listing.
 func PlanDownload(id string) (DownloadPlan, error) {
 	if strings.TrimSpace(id) == "" {
 		return DownloadPlan{}, fmt.Errorf("a candidate 'id' is required — " +
@@ -341,7 +319,6 @@ func PlanDownload(id string) (DownloadPlan, error) {
 	}, nil
 }
 
-// DownloadResult is what came of downloading a candidate.
 type DownloadResult struct {
 	Plan DownloadPlan `json:"plan"`
 
@@ -351,7 +328,6 @@ type DownloadResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Download fetches a planned candidate and reads the item back.
 func Download(ctx context.Context, p DownloadPlan) (DownloadResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -423,8 +399,6 @@ func downloadError(err error) error {
 	}
 	return err
 }
-
-// --- wire types -----------------------------------------------------------
 
 type candidateJSON struct {
 	Provider        string   `json:"provider"`

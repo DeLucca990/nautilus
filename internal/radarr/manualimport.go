@@ -12,21 +12,11 @@ import (
 	"time"
 )
 
-// Manual import is the fix for the queue state this module already calls out
-// and until now could not act on: a download that finished and was not
-// imported. The file is on disk, the movie is still missing, and Radarr's
-// reason is in the queue row — "Unable to determine if file is a sample",
-// "Not an upgrade for existing movie file", "Movie title mismatch". Looking at
-// what Radarr makes of the files and importing them anyway is what its own
-// Manual Import dialog does, and this is that dialog.
-//
-// Each file is listed with its own short id. The import sends back exactly
-// what Radarr parsed for it — quality, languages, release group — so the
-// movie gets the same metadata the dialog would have given it.
+// Radarr's own Manual Import dialog, for a download that finished and was not imported.
+// The import sends back exactly the quality, languages and release group Radarr parsed.
 
 const importTTL = 30 * time.Minute
 
-// ImportCandidate is one file Radarr could import.
 type ImportCandidate struct {
 	ID string `json:"id" jsonschema:"what radarr_import takes"`
 
@@ -58,8 +48,6 @@ var (
 	importCache = map[string]cachedImport{}
 )
 
-// GetImportCandidates reads what Radarr makes of a finished download, by queue
-// id, or of any folder it can see.
 func GetImportCandidates(ctx context.Context, queueID int, folder string) (ImportCandidates, error) {
 	c, err := newClient()
 	if err != nil {
@@ -140,7 +128,6 @@ type ImportPlan struct {
 	body []map[string]any
 }
 
-// Key is what the fingerprint covers: every path and the movie each goes to.
 func (p ImportPlan) Key() string {
 	parts := make([]string, 0, len(p.Files))
 	for _, f := range p.Files {
@@ -156,7 +143,6 @@ type ImportResult struct {
 	Warnings      []string   `json:"warnings,omitempty"`
 }
 
-// PlanImport resolves candidate ids, optionally pointing them all at one movie.
 func PlanImport(ctx context.Context, ids []string, movieID int) (ImportPlan, error) {
 	if len(ids) == 0 {
 		return ImportPlan{}, fmt.Errorf("'ids' is required — radarr_import_candidates lists them")
@@ -201,7 +187,6 @@ func PlanImport(ctx context.Context, ids []string, movieID int) (ImportPlan, err
 	return p, nil
 }
 
-// Import runs Radarr's ManualImport command for the planned files.
 func Import(ctx context.Context, p ImportPlan) (ImportResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -239,8 +224,6 @@ func baseName(path string) string {
 	}
 	return path
 }
-
-// --- wire types -----------------------------------------------------------
 
 type manualImportJSON struct {
 	Path  string `json:"path"`

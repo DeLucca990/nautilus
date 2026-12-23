@@ -76,9 +76,6 @@ type ContainerStatus struct {
 	Warnings     []string `json:"warnings,omitempty"`
 }
 
-// GetContainerStatus reports Docker containers. With no names, running
-// containers plus anything needing attention are returned unless includeAll is
-// set; naming containers returns exactly those, whatever their state.
 func GetContainerStatus(ctx context.Context, names []string, includeAll bool) (ContainerStatus, error) {
 	client, err := newClient()
 	if err != nil {
@@ -146,7 +143,6 @@ func GetContainerStatus(ctx context.Context, names []string, includeAll bool) (C
 	return status, nil
 }
 
-// severity ranks containers for display order. Lower sorts first.
 func severity(c Container) int {
 	switch {
 	case c.OOMKilled:
@@ -168,14 +164,12 @@ func severity(c Container) int {
 	}
 }
 
-// isInteresting keeps running containers plus anything broken, and drops the
-// cleanly-exited ones a homelab accumulates from one-shot runs.
+// It drops the cleanly-exited containers a homelab accumulates from one-shot runs.
 func isInteresting(c Container) bool {
 	return severity(c) <= 6
 }
 
-// Built here rather than in the renderer so that
-// the overview sees them too.
+// Built here rather than in the renderer so that the overview sees them too.
 func buildWarnings(cs []Container) []string {
 	var out []string
 	for _, c := range cs {
@@ -236,8 +230,6 @@ func exitCodeHint(code int) string {
 	}
 }
 
-// --- Docker API over the unix socket -------------------------------------
-//
 // The daemon speaks plain HTTP, so a stock net/http client with a custom dialer
 // reaches it — no need to pull the Docker SDK's dependency tree into a module
 // with two direct dependencies.

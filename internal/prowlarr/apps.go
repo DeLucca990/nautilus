@@ -11,22 +11,11 @@ import (
 	"sync"
 )
 
-// Prowlarr's reason to exist is pushing indexers into Radarr and Sonarr, and
-// that push has three ways to quietly not happen:
-//
-//   - the sync level. Full Sync keeps each *arr's copy identical to Prowlarr;
-//     Add Only pushes new indexers and never touches them again, so disabling
-//     or re-prioritising one in Prowlarr changes nothing downstream; Disabled
-//     pushes nothing at all.
-//   - tags. An application with tags only receives indexers that share one of
-//     them, so a new indexer without the tag reaches nobody.
-//   - reachability. Prowlarr has to reach the *arr's API to push anything.
-//
-// None of those is an error anywhere. This view works out, per application,
-// which indexers actually reach it — the same rule Prowlarr applies — so the
-// gap shows as a gap.
+// A push to an *arr can quietly not happen, for reasons that are an error nowhere: Add
+// Only apps get new indexers but never changes to them, an app with tags only takes
+// indexers that share one, and Prowlarr has to reach the app's API. This works out
+// which indexers actually reach each app, by the rule Prowlarr applies.
 
-// Application is one app Prowlarr syncs indexers into.
 type Application struct {
 	ID             int      `json:"id"`
 	Name           string   `json:"name"`
@@ -51,8 +40,6 @@ type Applications struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetApplications reads the applications and works out what reaches each.
-// With test set, it also asks Prowlarr to test the connection to every one.
 func GetApplications(ctx context.Context, test bool) (Applications, error) {
 	c, err := newClient()
 	if err != nil {
@@ -215,8 +202,6 @@ func (c *client) syncTargets(ctx context.Context, indexerTags []int) (full, addO
 	return full, addOnly, nil
 }
 
-// --- testing ------------------------------------------------------------------
-
 type testResult struct {
 	passed bool
 	errors []string
@@ -257,8 +242,6 @@ func (c *client) testAll(ctx context.Context, path string) (map[int]testResult, 
 	}
 	return out, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type fieldJSON struct {
 	Name    string `json:"name"`

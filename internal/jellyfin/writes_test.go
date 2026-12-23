@@ -138,8 +138,6 @@ func (m *writeMock) all() []recorded {
 
 func ptrTo[T any](v T) *T { return &v }
 
-// --- preferences -------------------------------------------------------------------
-
 // Bazarr calls Brazilian Portuguese "pb" and the file "pt-BR"; Jellyfin calls
 // both "por". Every spelling has to land there, and the rest of the user's
 // preferences have to go back exactly as they were.
@@ -212,8 +210,6 @@ func TestPreferencesSayWhatWillNotWork(t *testing.T) {
 	}
 }
 
-// --- access ------------------------------------------------------------------------
-
 func TestAccessMapsLibrariesAndKeepsThePolicyWhole(t *testing.T) {
 	m := newWriteMock(t)
 
@@ -263,8 +259,6 @@ func TestForbiddenWithAReasonIsTheReason(t *testing.T) {
 		t.Errorf("got: %v", err)
 	}
 }
-
-// --- sessions ----------------------------------------------------------------------
 
 func streaming(remote bool, transcoding map[string]any, checkIn time.Duration) map[string]any {
 	s := map[string]any{
@@ -336,8 +330,6 @@ func TestNothingToStopIsSaid(t *testing.T) {
 	}
 }
 
-// --- library -------------------------------------------------------------------------
-
 func TestScanNamesItsScope(t *testing.T) {
 	m := newWriteMock(t)
 
@@ -385,8 +377,6 @@ func TestMarkPlayedFallsBackToTheOldRoute(t *testing.T) {
 	}
 }
 
-// --- transcoding ------------------------------------------------------------------
-
 func TestTranscodingChangeCarriesItsWayBack(t *testing.T) {
 	m := newWriteMock(t)
 
@@ -430,8 +420,6 @@ func TestTranscodingChangeCarriesItsWayBack(t *testing.T) {
 		}
 	}
 }
-
-// --- activity ------------------------------------------------------------------------
 
 func TestActivityCallsOutABurstOfFailedSignIns(t *testing.T) {
 	m := newWriteMock(t)

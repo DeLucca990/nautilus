@@ -9,19 +9,10 @@ import (
 	"strings"
 )
 
-// Stopping a stream is two different operations wearing one name, and the
-// session tool's "stale" finding is exactly the case where the obvious one
-// does nothing.
-//
-// "Stop" as Jellyfin's dashboard sends it is a command to the client app: it
-// only arrives if the app is still connected and accepts remote control. A
-// viewer who closed a laptop lid is not connected — that is what made the
-// session stale — so the command goes nowhere, and the ffmpeg process behind
-// the stream keeps encoding for nobody. What ends that is killing the
-// transcode itself, by device and play session, which is the second request
-// here. A stop sends whichever of the two applies, and says which.
+// A stop command only arrives if the client app is still connected. When the viewer is
+// gone, what ends the stream is killing the transcode itself, by device and play
+// session. A stop sends whichever applies, and says which.
 
-// How long a message stays on screen.
 const messageTimeoutMs = 10_000
 
 type StopPlan struct {
@@ -43,7 +34,6 @@ type StopResult struct {
 	Warnings     []string `json:"warnings,omitempty"`
 }
 
-// PlanStop resolves a session stop without sending it.
 func PlanStop(ctx context.Context, sessionID, message string) (StopPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -87,7 +77,6 @@ func PlanStop(ctx context.Context, sessionID, message string) (StopPlan, error) 
 	return p, nil
 }
 
-// Stop sends a planned stop and reads the session back.
 func Stop(ctx context.Context, p StopPlan) (StopResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -133,7 +122,6 @@ type MessagePlan struct {
 	Text    string  `json:"text"`
 }
 
-// PlanMessage resolves a message without sending it.
 func PlanMessage(ctx context.Context, sessionID, text string) (MessagePlan, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -158,7 +146,6 @@ func PlanMessage(ctx context.Context, sessionID, text string) (MessagePlan, erro
 	return MessagePlan{Session: s, Header: "Nautilus", Text: text}, nil
 }
 
-// SendMessage shows a planned message on the session's screen.
 func SendMessage(ctx context.Context, p MessagePlan) error {
 	c, err := newClient()
 	if err != nil {
@@ -172,7 +159,6 @@ func (c *client) sendMessage(ctx context.Context, sessionID, text string) error 
 		map[string]any{"Header": "Nautilus", "Text": text, "TimeoutMs": messageTimeoutMs})
 }
 
-// session finds one session by id among the recently active ones.
 func (c *client) session(ctx context.Context, id string) (sessionJSON, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {

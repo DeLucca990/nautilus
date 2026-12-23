@@ -10,20 +10,14 @@ import (
 	"strings"
 )
 
-// The library side of "Radarr says it imported it and I cannot find it": is
-// the item in Jellyfin at all, and if not, make Jellyfin look.
-//
-// A scan is not free — a full one walks every file of every library and can
-// run for an hour on a large collection, with the disk busy throughout — so
-// the scan names its scope, and the narrowest one that answers the question
-// is the one to use: one item, then one library, then everything.
+// A full scan walks every file of every library and can keep the disk busy for an hour,
+// so a scan names its scope: one item, one library, or everything.
 
 const (
 	defaultItemLimit = 20
 	maxItemLimit     = 100
 )
 
-// Item is one thing in the library.
 type Item struct {
 	ID     string `json:"id" jsonschema:"what jellyfin_library_scan and jellyfin_mark_played take"`
 	Name   string `json:"name" jsonschema:"as a person would say it: a film with its year, an episode with its code"`
@@ -44,7 +38,6 @@ type ItemSearch struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// SearchItems finds movies, series and episodes by name.
 func SearchItems(ctx context.Context, term, user string, limit int) (ItemSearch, error) {
 	term = strings.TrimSpace(term)
 	if term == "" {
@@ -104,8 +97,6 @@ func SearchItems(ctx context.Context, term, user string, limit int) (ItemSearch,
 	return out, nil
 }
 
-// --- scanning -------------------------------------------------------------------
-
 type ScanPlan struct {
 	Scope   string   `json:"scope" jsonschema:"all, library or item"`
 	Library *Library `json:"library,omitempty"`
@@ -116,7 +107,6 @@ type ScanPlan struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Target names what is being scanned, for the confirmation and the log.
 func (p ScanPlan) Target() string {
 	switch {
 	case p.Item != nil:
@@ -128,7 +118,6 @@ func (p ScanPlan) Target() string {
 	}
 }
 
-// PlanScan resolves what a scan covers without starting it.
 func PlanScan(ctx context.Context, library, itemID string) (ScanPlan, error) {
 	if strings.TrimSpace(library) != "" && strings.TrimSpace(itemID) != "" {
 		return ScanPlan{}, fmt.Errorf("pass 'library' or 'item_id', not both")
@@ -183,7 +172,7 @@ func PlanScan(ctx context.Context, library, itemID string) (ScanPlan, error) {
 	return p, nil
 }
 
-// Scan starts a planned scan. It returns as soon as Jellyfin has queued it.
+// It returns as soon as Jellyfin has queued the scan.
 func Scan(ctx context.Context, p ScanPlan) (ScanPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -217,8 +206,6 @@ func Scan(ctx context.Context, p ScanPlan) (ScanPlan, error) {
 	return p, nil
 }
 
-// --- played state ------------------------------------------------------------------
-
 type PlayedPlan struct {
 	User   string `json:"user"`
 	UserID string `json:"user_id"`
@@ -228,7 +215,6 @@ type PlayedPlan struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanPlayed resolves a watched/unwatched change without making it.
 func PlanPlayed(ctx context.Context, user, itemID string, played bool) (PlayedPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -264,7 +250,6 @@ func PlanPlayed(ctx context.Context, user, itemID string, played bool) (PlayedPl
 	return p, nil
 }
 
-// SetPlayed applies a planned watched/unwatched change.
 func SetPlayed(ctx context.Context, p PlayedPlan) (PlayedPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -290,8 +275,6 @@ func playedWord(played bool) string {
 	}
 	return "unwatched"
 }
-
-// --- wire types -----------------------------------------------------------
 
 type itemJSON struct {
 	ID                string `json:"Id"`

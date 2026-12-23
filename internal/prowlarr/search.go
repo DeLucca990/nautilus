@@ -10,15 +10,8 @@ import (
 	"strings"
 )
 
-// A search straight across the indexers answers the question that sits under
-// "why has this not downloaded": does any release exist at all? If Prowlarr
-// finds nothing, no amount of searching from Radarr will either; if it finds
-// plenty and Radarr grabbed nothing, the reason is on the Radarr side —
-// quality profile, a language rule, a release not yet past availability.
-//
-// It never grabs. A release grabbed from here goes to the download client
-// without Radarr or Sonarr knowing, so it would never be imported; the *arr
-// search tools are the ones that should act on what this finds.
+// It never grabs: a release grabbed from here goes to the download client without Radarr
+// or Sonarr knowing, so it would never be imported.
 
 const (
 	defaultReleaseLimit = 25
@@ -43,7 +36,6 @@ type SearchRequest struct {
 	Limit    int
 }
 
-// Release is one result.
 type Release struct {
 	Title     string `json:"title"`
 	Indexer   string `json:"indexer"`
@@ -76,7 +68,6 @@ type SearchResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Search asks the indexers directly.
 func Search(ctx context.Context, req SearchRequest) (SearchResult, error) {
 	query := strings.TrimSpace(req.Query)
 	if query == "" {
@@ -190,8 +181,6 @@ func deadTorrents(rs []Release) int {
 	}
 	return n
 }
-
-// --- wire types -----------------------------------------------------------
 
 type releaseJSON struct {
 	Title      string  `json:"title"`

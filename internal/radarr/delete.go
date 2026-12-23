@@ -7,14 +7,8 @@ import (
 	"strconv"
 )
 
-// Removing a movie is the only operation here that destroys something a person
-// cannot get back by asking Radarr again. Everything else is recoverable: an add
-// can be undone by a removal, a search finds another release, a queue item comes
-// back on the next grab. A deleted file is gone.
-//
-// So the two flags are kept separate and both default to off. Radarr's own API
-// does the same, and the distinction is real: forgetting a movie and erasing it
-// from the disk are different requests that happen to share an endpoint.
+// A deleted file is the one thing here Radarr cannot bring back, so forgetting a movie
+// and erasing it stay separate flags, both off by default.
 
 type DeleteOptions struct {
 	MovieID            int

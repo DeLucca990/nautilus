@@ -13,15 +13,8 @@ import (
 	"time"
 )
 
-// An interactive search lists every release the indexers returned for one
-// episode or one season, in the order Sonarr would prefer them, with the
-// reason Sonarr rejected each one. When sonarr_series_search grabs nothing and
-// says nothing, this is the list that explains it — and grabbing one of them
-// is the override.
-//
-// Sonarr grabs a listed release by its guid and indexer, and keeps the results
-// for 30 minutes. A guid is often a whole URL, so the model gets an
-// 8-character id and the guid stays on this server.
+// Sonarr keeps the results for 30 minutes and grabs one by its guid and indexer. A guid is often
+// a whole URL, so the model gets an 8-character id and the guid stays here.
 
 const (
 	releaseTTL     = 30 * time.Minute
@@ -85,8 +78,6 @@ func shortID(parts ...string) string {
 	return hex.EncodeToString(h[:])[:8]
 }
 
-// GetReleases runs an interactive search for one episode, or one season when
-// episodeID is 0.
 func GetReleases(ctx context.Context, seriesID, season, episodeID, limit int) (Releases, error) {
 	c, err := newClient()
 	if err != nil {
@@ -186,8 +177,6 @@ func rejectionKind(why string) string {
 	return truncate(why, 60)
 }
 
-// --- grabbing ----------------------------------------------------------------
-
 type GrabPlan struct {
 	Release
 	SeriesID int    `json:"series_id"`
@@ -200,7 +189,6 @@ type GrabPlan struct {
 	episodeID int
 }
 
-// GUID is part of the fingerprint.
 func (p GrabPlan) GUID() string { return p.guid }
 
 type GrabResult struct {
@@ -208,7 +196,6 @@ type GrabResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanGrab resolves a release id from an earlier interactive search.
 func PlanGrab(id string) (GrabPlan, error) {
 	if strings.TrimSpace(id) == "" {
 		return GrabPlan{}, fmt.Errorf("a release 'id' is required — sonarr_releases lists them")
@@ -236,7 +223,6 @@ func PlanGrab(id string) (GrabPlan, error) {
 	return p, nil
 }
 
-// Grab sends a planned release to the download client through Sonarr.
 func Grab(ctx context.Context, p GrabPlan) (GrabResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -255,8 +241,6 @@ func Grab(ctx context.Context, p GrabPlan) (GrabResult, error) {
 	return GrabResult{Plan: p, Warnings: []string{"sent to the download client; sonarr_queue_status " +
 		"shows it arriving, and Sonarr imports it when it finishes"}}, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type releaseJSON struct {
 	GUID      string  `json:"guid"`

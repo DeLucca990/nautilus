@@ -18,25 +18,11 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// One answer to "is anything wrong with this server", assembled from the checks
-// the other collectors already do. It exists because that question otherwise
-// costs six round trips and the model has to know which six — and because the
-// answer is almost always "no", which should be one cheap call rather than a
-// tour of the whole machine.
+// A composition, not a new source of truth: every warning is the one its own collector
+// produced, except disk and memory, which no collector warns about.
 //
-// It is a composition, not a new source of truth: every warning here is the
-// warning its own collector produced, unchanged. The two exceptions are stated
-// where they are computed, and exist because a full disk and exhausted memory
-// are conditions no existing collector calls a warning.
-//
-// Deliberately absent: CPU. It is the one reading that costs half a second, and
-// a pinned core is not a fault — a media server transcoding looks exactly like
-// one in trouble. system_cpu_cores is one call away when the question is
-// actually about load.
-//
-// Where Jellyfin is configured, the jellyfin section is the closest thing to an
-// answer for that: it does not measure the CPU, but it says how many streams
-// are being re-encoded on it, which is what the load usually turns out to be.
+// CPU is deliberately absent: it costs half a second to read, and a media server
+// transcoding looks exactly like one in trouble.
 
 const (
 	StatusAttention = "attention"
@@ -73,9 +59,7 @@ type Report struct {
 	ElapsedMs int `json:"elapsed_ms"`
 }
 
-// Get runs every check at once and returns them worst first. It has no error
-// return: a check that fails is a section that says so, not an answer withheld
-// from the five that worked.
+// It has no error return: a check that fails is a section that says so.
 func Get(ctx context.Context) Report {
 	start := time.Now()
 
@@ -327,11 +311,8 @@ func checkJellyfin(ctx context.Context) Section {
 	return s.settled()
 }
 
-// checkBazarr reports whether subtitles can arrive at all. The wanted counts
-// are in the headline and not the warnings: a library always wants some
-// subtitle no provider has, and a permanent "!" is one nobody reads. What is a
-// warning is the state where nothing can be found — every provider throttled,
-// Sonarr or Radarr unreachable — which is exactly what health reports.
+// The wanted counts are in the headline and not the warnings: a library always wants some
+// subtitle no provider has, and a permanent "!" is one nobody reads.
 func checkBazarr(ctx context.Context) Section {
 	s := Section{Name: "bazarr", Tool: "bazarr_system_health"}
 
@@ -356,9 +337,6 @@ func checkBazarr(ctx context.Context) Section {
 	return s.settled()
 }
 
-// checkProwlarr reports whether the indexers the *arrs depend on are
-// answering. Prowlarr's own health checks already name backed-off indexers and
-// unreachable apps, so those are the warnings.
 func checkProwlarr(ctx context.Context) Section {
 	s := Section{Name: "prowlarr", Tool: "prowlarr_indexer_status"}
 
@@ -389,9 +367,6 @@ func checkProwlarr(ctx context.Context) Section {
 	return s.settled()
 }
 
-// jellyfinHeadline answers the same three things the *arr line does — is it up,
-// is it working, is anything stuck — for a server whose work is streams rather
-// than downloads.
 func jellyfinHeadline(
 	h jellyfin.Health,
 	s jellyfin.Sessions,
@@ -435,8 +410,6 @@ func jellyfinHeadline(
 	return head
 }
 
-// arrHeadline is one line for either service, since the question is the same
-// for both: is it up, is it working, and is anything stuck.
 func arrHeadline(version string, issues, queued, downloading, stalled, blocked int) string {
 	head := "v" + version
 	if version == "" {

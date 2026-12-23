@@ -8,11 +8,9 @@ import (
 	"strings"
 )
 
-// Editing a movie goes through Radarr's movie editor, the endpoint behind its
-// own mass-edit bar: it takes the ids and only the fields to change, where a
-// PUT of the movie would send every field back and a stale copy could undo an
-// edit made meanwhile. Moving the files to another root folder is deliberately
-// not offered — it is a disk operation, not a setting.
+// Radarr's movie editor takes only the fields to change; a PUT of the whole movie could
+// undo an edit made meanwhile. Moving files to another root folder is deliberately not
+// offered.
 
 var minimumAvailabilities = []string{"announced", "inCinemas", "released"}
 
@@ -25,7 +23,6 @@ type EditRequest struct {
 	RemoveTags          []string
 }
 
-// Change is one field, before and after.
 type Change struct {
 	Field string `json:"field"`
 	From  string `json:"from"`
@@ -41,7 +38,6 @@ type EditPlan struct {
 	bodies []map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p EditPlan) Summary() string {
 	parts := make([]string, 0, len(p.Changes))
 	for _, c := range p.Changes {
@@ -56,7 +52,6 @@ type EditResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanEdit resolves a movie edit without making it.
 func PlanEdit(ctx context.Context, req EditRequest) (EditPlan, error) {
 	if req.Monitored == nil && req.QualityProfile == "" && req.MinimumAvailability == "" &&
 		len(req.AddTags) == 0 && len(req.RemoveTags) == 0 {
@@ -171,7 +166,6 @@ func PlanEdit(ctx context.Context, req EditRequest) (EditPlan, error) {
 	return p, nil
 }
 
-// Edit applies a planned edit and reads the movie back.
 func Edit(ctx context.Context, p EditPlan) (EditResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -188,8 +182,6 @@ func Edit(ctx context.Context, p EditPlan) (EditResult, error) {
 	}
 	return res, nil
 }
-
-// --- tags --------------------------------------------------------------------
 
 type tagJSON struct {
 	ID    int    `json:"id"`

@@ -7,17 +7,9 @@ import (
 	"strings"
 )
 
-// A sync is Prowlarr's "Sync App Indexers" button: push every indexer to every
-// application now instead of waiting for the next change. It is the fix for an
-// *arr that has drifted — an indexer deleted there by hand, a new app that came
-// up empty.
-//
-// It is not harmless, which is why it asks. On a Full Sync app it also removes
-// indexers Prowlarr no longer handles, and a forced sync rewrites every synced
-// indexer in the app with Prowlarr's settings, overwriting anything edited in
-// the app by hand.
+// Not harmless: on a Full Sync app it also removes indexers Prowlarr no longer handles,
+// and a forced sync overwrites anything edited in the app by hand.
 
-// The command Prowlarr runs for its own Sync App Indexers button.
 const syncCommand = "ApplicationIndexerSync"
 
 type SyncPlan struct {
@@ -39,7 +31,6 @@ type SyncResult struct {
 	Warnings      []string `json:"warnings,omitempty"`
 }
 
-// PlanSync reads what a sync would reach.
 func PlanSync(ctx context.Context, force bool) (SyncPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -94,8 +85,7 @@ func PlanSync(ctx context.Context, force bool) (SyncPlan, error) {
 	return p, nil
 }
 
-// Sync starts the sync. It returns as soon as the command is queued: the push
-// itself runs inside Prowlarr.
+// It returns as soon as the command is queued.
 func Sync(ctx context.Context, p SyncPlan) (SyncResult, error) {
 	c, err := newClient()
 	if err != nil {

@@ -8,10 +8,8 @@ import (
 	"strings"
 )
 
-// Removing an indexer from Prowlarr removes it from every application Prowlarr
-// syncs to — Add Only included, unlike every other change — because Prowlarr
-// treats a deleted indexer as one it must clean up after. That reach is what
-// the confirmation states.
+// Unlike every other change, a removal reaches Add Only apps too, which is what the
+// confirmation states.
 
 type RemovePlan struct {
 	Indexer Indexer `json:"indexer"`
@@ -28,7 +26,6 @@ type RemoveResult struct {
 	Warnings    []string `json:"warnings,omitempty"`
 }
 
-// PlanRemove resolves an indexer removal without making it.
 func PlanRemove(ctx context.Context, input string) (RemovePlan, error) {
 	ix, err := ResolveIndexer(ctx, input)
 	if err != nil {
@@ -78,7 +75,6 @@ func PlanRemove(ctx context.Context, input string) (RemovePlan, error) {
 	return p, nil
 }
 
-// Remove deletes a planned indexer.
 func Remove(ctx context.Context, p RemovePlan) (RemoveResult, error) {
 	c, err := newClient()
 	if err != nil {

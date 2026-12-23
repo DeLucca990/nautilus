@@ -9,20 +9,8 @@ import (
 	"strings"
 )
 
-// Episodes are the unit Sonarr actually works in, and the one Radarr has no
-// equivalent of. "The Expanse is missing 3 episodes" is where the series view
-// stops; which three, and when they aired, is this file.
-//
-// There are two ways to ask, because Sonarr offers two and they do not answer
-// the same question:
-//
-//   - /wanted/missing is Sonarr's own Wanted page: every monitored episode of
-//     every monitored series that has aired and has no file, paged. It is the
-//     library-wide answer and the API applies the filter, so what comes back is
-//     already the truth.
-//   - /episode?seriesId= is everything about one show, filtered here. It is the
-//     only way to ask about one series, since the wanted endpoint takes no
-//     series parameter.
+// /wanted/missing is library-wide and already filtered by Sonarr, but takes no series
+// parameter; /episode?seriesId= is one show, filtered here.
 
 const (
 	defaultEpisodeLimit = 25
@@ -85,9 +73,8 @@ func GetMissing(ctx context.Context, f MissingFilter) (Missing, error) {
 	return missingForLibrary(ctx, c, f)
 }
 
-// missingForLibrary reads Sonarr's own Wanted page. The filtering and the paging
-// are the API's, so totalRecords is the real count rather than the size of what
-// happened to be fetched.
+// The filtering and the paging are the API's, so totalRecords is the real count rather than
+// the size of what was fetched.
 func missingForLibrary(ctx context.Context, c *client, f MissingFilter) (Missing, error) {
 	var page struct {
 		TotalRecords int           `json:"totalRecords"`
@@ -121,9 +108,6 @@ func missingForLibrary(ctx context.Context, c *client, f MissingFilter) (Missing
 	return out, nil
 }
 
-// missingForSeries asks about one show, which the wanted endpoint cannot do: it
-// takes no series parameter, so the whole episode list is fetched and filtered
-// here.
 func missingForSeries(ctx context.Context, c *client, f MissingFilter) (Missing, error) {
 	series, err := GetSeries(ctx, f.SeriesID)
 	if err != nil {
@@ -209,9 +193,6 @@ func distinctSeries(episodes []Episode) int {
 	return len(seen)
 }
 
-// GetEpisodes returns every episode of one series. It is what turns a list of
-// episode ids into the codes and titles a human reads in a confirmation, and
-// what proves those ids belong to the series being acted on.
 func GetEpisodes(ctx context.Context, seriesID int) ([]Episode, error) {
 	c, err := newClient()
 	if err != nil {
@@ -231,7 +212,6 @@ func GetEpisodes(ctx context.Context, seriesID int) ([]Episode, error) {
 	return out, nil
 }
 
-// EpisodeCode formats a season and episode number the way everyone writes them.
 func EpisodeCode(season, episode int) string {
 	return fmt.Sprintf("S%02dE%02d", season, episode)
 }
@@ -249,8 +229,6 @@ func JoinEpisodeCodes(episodes []Episode, max int) string {
 	}
 	return strings.Join(codes, ", ")
 }
-
-// --- wire types -----------------------------------------------------------
 
 type episodeJSON struct {
 	ID       int `json:"id"`

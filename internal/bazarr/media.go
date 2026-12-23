@@ -9,20 +9,14 @@ import (
 	"strings"
 )
 
-// Bazarr keeps no library of its own: it mirrors Radarr's movies and Sonarr's
-// series, and uses their ids. A movie here is identified by its Radarr id, an
-// episode by its Sonarr episode id — the same numbers radarr_library_status
-// and the Sonarr tools hand out, so nothing has to be translated between
-// families. The one catch is timing: Bazarr copies those libraries on a
-// schedule, so something added to Radarr a minute ago may not be here yet.
+// Bazarr mirrors Radarr's and Sonarr's libraries and uses their ids. It copies them
+// on a schedule, so something added a minute ago may not be here yet.
 
-// Default and ceiling for how many rows a listing returns.
 const (
 	defaultListLimit = 25
 	maxListLimit     = 200
 )
 
-// SubtitleLanguage is a language a movie or episode is missing.
 type SubtitleLanguage struct {
 	Code2  string `json:"code2"`
 	Name   string `json:"name,omitempty"`
@@ -47,7 +41,6 @@ func (l SubtitleLanguage) String() string {
 	return s
 }
 
-// Subtitle is a subtitle a movie or episode has.
 type Subtitle struct {
 	SubtitleLanguage
 
@@ -56,7 +49,6 @@ type Subtitle struct {
 	SizeBytes uint64 `json:"size_bytes,omitempty"`
 }
 
-// Movie is one film as Bazarr sees it.
 type Movie struct {
 	RadarrID int    `json:"radarr_id" jsonschema:"Radarr's own movie id, which is also Bazarr's"`
 	Title    string `json:"title"`
@@ -75,7 +67,6 @@ type Movie struct {
 	SceneName string `json:"scene_name,omitempty" jsonschema:"the release name the file was downloaded as; providers match subtitles against it, and without one only the title and year are left"`
 }
 
-// Series is one show as Bazarr sees it.
 type Series struct {
 	SeriesID int    `json:"series_id" jsonschema:"Sonarr's own series id, which is also Bazarr's"`
 	Title    string `json:"title"`
@@ -90,7 +81,6 @@ type Series struct {
 	EpisodesMissingSubtitles int `json:"episodes_missing_subtitles" jsonschema:"episodes lacking at least one language the profile asks for"`
 }
 
-// Episode is one episode as Bazarr sees it.
 type Episode struct {
 	EpisodeID int    `json:"episode_id" jsonschema:"Sonarr's own episode id, which is also Bazarr's"`
 	SeriesID  int    `json:"series_id"`
@@ -108,14 +98,10 @@ type Episode struct {
 	SceneName string `json:"scene_name,omitempty"`
 }
 
-// Label is how an episode is named in a sentence.
 func (e Episode) Label() string {
 	return fmt.Sprintf("S%02dE%02d", e.Season, e.Episode)
 }
 
-// --- reading one ------------------------------------------------------------
-
-// GetMovie reads one movie by its Radarr id.
 func GetMovie(ctx context.Context, radarrID int) (Movie, error) {
 	c, err := newClient()
 	if err != nil {
@@ -165,7 +151,6 @@ func (c *client) findMovie(ctx context.Context, radarrID int) (Movie, bool, erro
 	return Movie{}, false, nil
 }
 
-// GetSeries reads one series by its Sonarr id.
 func GetSeries(ctx context.Context, seriesID int) (Series, error) {
 	c, err := newClient()
 	if err != nil {
@@ -214,7 +199,6 @@ func (c *client) findSeries(ctx context.Context, seriesID int) (Series, bool, er
 	return Series{}, false, nil
 }
 
-// GetEpisode reads one episode by its Sonarr episode id.
 func GetEpisode(ctx context.Context, episodeID int) (Episode, error) {
 	c, err := newClient()
 	if err != nil {
@@ -280,10 +264,7 @@ func (c *client) nameProfiles(ctx context.Context, m *Movie, s *Series) {
 	}
 }
 
-// --- the status view ----------------------------------------------------------
-
-// Target names what a subtitle operation is about. Exactly one of the three
-// ids is set.
+// Exactly one of the three ids is set.
 type Target struct {
 	RadarrID  int
 	SeriesID  int
@@ -311,8 +292,6 @@ func (t Target) Validate() error {
 	}
 }
 
-// Status is what bazarr_subtitle_status answers: one movie, one episode, one
-// series with its episodes, or the titles a search term matched.
 type Status struct {
 	Movie   *Movie   `json:"movie,omitempty"`
 	Series  *Series  `json:"series,omitempty"`
@@ -327,7 +306,6 @@ type Status struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetStatus reads the subtitles of one thing, or finds things by title.
 func GetStatus(ctx context.Context, t Target, term string, limit int) (Status, error) {
 	c, err := newClient()
 	if err != nil {
@@ -492,8 +470,6 @@ func mediaWarnings(label string, profileID int, missing []SubtitleLanguage, subs
 	}
 	return out
 }
-
-// --- wire types -----------------------------------------------------------
 
 type languageJSON struct {
 	Name   string   `json:"name"`

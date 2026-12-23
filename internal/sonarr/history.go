@@ -12,12 +12,6 @@ import (
 	"time"
 )
 
-// History answers "what happened to this episode": which release was grabbed
-// from which indexer, whether it imported, whether it failed and why, whether
-// a better file replaced it. The blocklist is the other half — releases Sonarr
-// will never grab again. Also here: the calendar, and the download client
-// test the health tool runs on request.
-
 const (
 	defaultHistoryLimit = 25
 	maxHistoryLimit     = 200
@@ -51,8 +45,6 @@ type History struct {
 	Warnings  []string         `json:"warnings,omitempty"`
 }
 
-// GetHistory reads one series' history (optionally one season) and its
-// blocklist, or the most recent events across the library when seriesID is 0.
 func GetHistory(ctx context.Context, seriesID int, season *int, limit int) (History, error) {
 	c, err := newClient()
 	if err != nil {
@@ -134,8 +126,6 @@ func GetHistory(ctx context.Context, seriesID int, season *int, limit int) (Hist
 	return out, nil
 }
 
-// --- calendar ----------------------------------------------------------------
-
 type CalendarEntry struct {
 	SeriesID  int    `json:"series_id"`
 	Series    string `json:"series"`
@@ -153,7 +143,6 @@ type Calendar struct {
 	Entries []CalendarEntry `json:"entries" jsonschema:"in air order"`
 }
 
-// GetCalendar lists the monitored episodes airing in a window.
 func GetCalendar(ctx context.Context, pastDays, days int) (Calendar, error) {
 	c, err := newClient()
 	if err != nil {
@@ -195,16 +184,13 @@ func GetCalendar(ctx context.Context, pastDays, days int) (Calendar, error) {
 	return out, nil
 }
 
-// --- download clients ----------------------------------------------------------
-
 type ClientTest struct {
 	Name   string   `json:"name"`
 	Passed bool     `json:"passed"`
 	Errors []string `json:"errors,omitempty"`
 }
 
-// TestDownloadClients has Sonarr test every enabled download client. It
-// changes nothing.
+// It changes nothing.
 func TestDownloadClients(ctx context.Context) ([]ClientTest, error) {
 	c, err := newClient()
 	if err != nil {
@@ -259,8 +245,6 @@ func TestDownloadClients(ctx context.Context) ([]ClientTest, error) {
 	}
 	return out, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type historyJSON struct {
 	SourceTitle string `json:"sourceTitle"`

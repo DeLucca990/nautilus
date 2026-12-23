@@ -13,18 +13,8 @@ import (
 	"time"
 )
 
-// An interactive search is the answer to "what did it find, and why did it not
-// take any of it". radarr_movie_search asks Radarr to pick, and when Radarr
-// picks nothing it says nothing; this lists every release the indexers
-// returned, in the order Radarr would prefer them, with the reason Radarr
-// rejected each one — wrong quality for the profile, a language rule, too
-// small, already blocklisted. That list is usually the whole diagnosis, and
-// grabbing one of them is the override.
-//
-// Radarr keeps the results for 30 minutes and grabs one by its guid and
-// indexer. A guid is often a full URL, so the release is handed to the model
-// under an 8-character id and the guid stays here — the same arrangement the
-// Bazarr module uses for subtitle candidates.
+// Radarr keeps the results for 30 minutes and grabs one by its guid and indexer. A guid is
+// often a full URL, so the model gets an 8-character id and the guid stays here.
 
 const (
 	releaseTTL     = 30 * time.Minute
@@ -34,7 +24,6 @@ const (
 	maxReleaseLimit     = 100
 )
 
-// Release is one release an indexer offered for a movie.
 type Release struct {
 	ID   string `json:"id" jsonschema:"what radarr_release_grab takes"`
 	Rank int    `json:"rank" jsonschema:"Radarr's own order of preference, 1 first"`
@@ -110,7 +99,6 @@ func shortID(parts ...string) string {
 	return hex.EncodeToString(h[:])[:8]
 }
 
-// GetReleases runs an interactive search for one movie.
 func GetReleases(ctx context.Context, movie Movie, limit int) (Releases, error) {
 	c, err := newClient()
 	if err != nil {
@@ -190,8 +178,6 @@ func rejectionKind(why string) string {
 	return why
 }
 
-// --- grabbing ----------------------------------------------------------------
-
 type GrabPlan struct {
 	Release
 	MovieID int    `json:"movie_id"`
@@ -212,7 +198,6 @@ type GrabResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanGrab resolves a release id from an earlier interactive search.
 func PlanGrab(id string) (GrabPlan, error) {
 	if strings.TrimSpace(id) == "" {
 		return GrabPlan{}, fmt.Errorf("a release 'id' is required — radarr_releases lists them")
@@ -233,8 +218,7 @@ func PlanGrab(id string) (GrabPlan, error) {
 	return p, nil
 }
 
-// Grab sends a planned release to the download client through Radarr, so it
-// is tracked and imported like any other.
+// Grab goes through Radarr so the download is tracked and imported like any other.
 func Grab(ctx context.Context, p GrabPlan) (GrabResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -250,8 +234,6 @@ func Grab(ctx context.Context, p GrabPlan) (GrabResult, error) {
 	return GrabResult{Plan: p, Warnings: []string{"sent to the download client; radarr_queue_status " +
 		"shows it arriving, and Radarr imports it when it finishes"}}, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type releaseJSON struct {
 	GUID      string  `json:"guid"`

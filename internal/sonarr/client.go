@@ -22,7 +22,6 @@ const APIKeyEnv = "SONARR_API_KEY"
 
 const ReadOnlyEnv = "NAUTILUS_SONARR_READONLY"
 
-// serviceName is how this client names its service in an error.
 const serviceName = "sonarr"
 
 const (
@@ -38,22 +37,14 @@ const (
 	lookupTimeout = 30 * time.Second
 )
 
-// ErrNotConfigured means the environment names no Sonarr. Distinct from a
-// Sonarr that is configured and unreachable, which says so explicitly.
 var ErrNotConfigured = errors.New("sonarr is not configured on this server")
 
-// ErrUnreachable means the host answered nothing at all — down, wrong port, or
-// a firewall in between.
 var ErrUnreachable = errors.New("sonarr is not reachable")
 
-// Configured reports whether both variables are set. The tools are registered
-// on this alone: a Sonarr that is configured but down should produce a tool
-// call that fails with a reason, not a server that silently has no tools.
 func Configured() bool {
 	return os.Getenv(BaseURLEnv) != "" && os.Getenv(APIKeyEnv) != ""
 }
 
-// ReadOnly reports whether the operator asked for monitoring without actions.
 func ReadOnly() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(ReadOnlyEnv))) {
 	case "1", "true", "yes":
@@ -62,24 +53,10 @@ func ReadOnly() bool {
 	return false
 }
 
-// BaseURL is the normalized address, for the log line and the tool
-// descriptions. It carries no credential, so it is safe to print.
 func BaseURL() (string, error) { return normalizeBaseURL(os.Getenv(BaseURLEnv)) }
 
-// normalizeBaseURL turns what an operator would type into something requests
-// can be built on.
-//
-// The port default is the one judgement call here: a bare http host means a
-// server reached directly, so Sonarr's own 8989 is filled in and SERVER_URL can
-// stay service-agnostic. A URL that names a port, carries a path (a
-// reverse-proxy subfolder install) or uses https is left exactly as written —
-// those all reach Sonarr through something else, and appending 8989 would break
-// them.
-//
-// Which is why SERVER_URL wants to stay a bare host: written that way, the same
-// variable reaches Radarr on 7878 and Sonarr on 8989. One that already names a
-// port can only address one service — an install like that needs a reverse proxy
-// path or a per-service variable, and neither exists here yet.
+// A bare http host gets the service's own port, 8989. A URL that names a port, carries
+// a path or uses https is left exactly as written.
 func normalizeBaseURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -141,9 +118,8 @@ func (c *client) post(ctx context.Context, path string, body, out any) error {
 	return c.do(ctx, http.MethodPost, path, nil, body, out, requestTimeout)
 }
 
-// put sends a whole resource back. Sonarr has no PATCH for a series, so an edit
-// is a read, a change and a full write — see seriesBodyWithSeason for why the
-// body is the one that came off the wire rather than one built here.
+// Sonarr has no PATCH for a series, so an edit sends the whole resource back; see
+// seriesBodyWithSeason.
 func (c *client) put(ctx context.Context, path string, body, out any) error {
 	return c.do(ctx, http.MethodPut, path, nil, body, out, requestTimeout)
 }
@@ -240,10 +216,8 @@ func (c *client) do(
 	return nil
 }
 
-// apiError turns a failure into something an operator can act on. Sonarr's own
-// rejections arrive as a JSON array of validation failures, and those messages
-// ("This series has already been added", "Folder is not writable") are the whole
-// answer — surfacing "returned 400" instead would throw them away.
+// A rejection's own message ("This series has already been added") is the whole answer, so
+// it is kept instead of "returned 400".
 func (c *client) apiError(resp *http.Response, method, path string) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
 
@@ -309,8 +283,6 @@ func snippet(raw []byte) string {
 	}
 	return ": " + s
 }
-
-// --- shared decoding helpers ---------------------------------------------
 
 // Sonarr sends timespans as [d.]hh:mm:ss[.fffffff] — Go's own duration parser
 // does not read that shape, and the value ("how long until this download

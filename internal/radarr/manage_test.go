@@ -83,8 +83,6 @@ func (m *manageMock) sent(key string) any {
 	return m.writes[key]
 }
 
-// --- interactive search ------------------------------------------------------------
-
 func TestReleasesKeepRadarrsOrderAndGrabByShortID(t *testing.T) {
 	m := newManageMock(t)
 	longGUID := "https://indexer.example/details/123456?apikey=" + strings.Repeat("x", 64)
@@ -145,8 +143,6 @@ func TestReleasesAllRejectedIsTheDiagnosis(t *testing.T) {
 	}
 }
 
-// --- manual import -------------------------------------------------------------
-
 func TestImportUsesTheQueueDownloadAndSendsRadarrsOwnParse(t *testing.T) {
 	m := newManageMock(t)
 	m.routes["GET /api/v3/queue"] = map[string]any{"totalRecords": 1, "records": []map[string]any{
@@ -194,8 +190,6 @@ func TestImportUsesTheQueueDownloadAndSendsRadarrsOwnParse(t *testing.T) {
 	}
 }
 
-// --- edit ------------------------------------------------------------------------
-
 func TestEditSendsOnlyWhatChangedThroughTheEditor(t *testing.T) {
 	m := newManageMock(t)
 
@@ -236,8 +230,6 @@ func TestEditSendsOnlyWhatChangedThroughTheEditor(t *testing.T) {
 		}
 	}
 }
-
-// --- history and download clients ------------------------------------------------
 
 func TestHistoryIsNewestFirstWithTheBlocklist(t *testing.T) {
 	m := newManageMock(t)

@@ -9,24 +9,10 @@ import (
 	"strings"
 )
 
-// An automatic search is the Search button of Bazarr's own UI: ask every
-// enabled provider, score what comes back, and keep the best subtitle that
-// clears the minimum score. It either finds one or it finds nothing it trusts
-// — Bazarr never downloads a poor match just to have something.
-//
-// Two shapes, because the two questions people ask are different:
-//
-//   - one language ("get Portuguese subtitles for Dune") — sent as that
-//     language, whether or not the profile asks for it;
-//   - everything missing ("get the subtitles this is missing") — whatever the
-//     language profile wants and the disk does not have.
-//
-// Recent Bazarr versions queue the search as a background job and answer
-// before it has run; older ones search inside the request. The result reads
-// the item back afterwards either way, so "found" is only ever said when the
-// subtitle is on disk.
+// Recent Bazarr versions queue the search and answer before it has run; older ones
+// search inside the request. The item is read back either way, so "found" is only
+// said when the subtitle is on disk.
 
-// SearchRequest is what the caller asked for.
 type SearchRequest struct {
 	Target
 	Language string // optional; empty means every missing language
@@ -34,8 +20,6 @@ type SearchRequest struct {
 	HI       bool
 }
 
-// SearchPlan is the resolved operation — what the confirmation shows and what
-// the fingerprint covers.
 type SearchPlan struct {
 	Kind     string `json:"kind" jsonschema:"movie, episode or series"`
 	RadarrID int    `json:"radarr_id,omitempty"`
@@ -57,7 +41,6 @@ type SearchPlan struct {
 	oneLanguage bool
 }
 
-// SearchResult is what came of it.
 type SearchResult struct {
 	Plan SearchPlan `json:"plan"`
 
@@ -69,7 +52,6 @@ type SearchResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanSearch resolves a search without starting it.
 func PlanSearch(ctx context.Context, req SearchRequest) (SearchPlan, error) {
 	if err := req.Validate(); err != nil {
 		return SearchPlan{}, err
@@ -198,7 +180,6 @@ func (p SearchPlan) withLanguages(
 	return p, nil
 }
 
-// Search runs a planned search, then reads the item back to say what arrived.
 func Search(ctx context.Context, p SearchPlan) (SearchResult, error) {
 	c, err := newClient()
 	if err != nil {

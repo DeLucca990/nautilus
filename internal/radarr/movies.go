@@ -8,15 +8,9 @@ import (
 	"strings"
 )
 
-// The library view answers "is it there, and if not, is that a problem?".
-//
-// Radarr's own list shows a movie as monitored with no file whether it comes
-// out next year or came out in 2011 and has been failing to download ever
-// since. Those are opposite situations, so they are counted separately here:
-// unreleased is normal, missing is Radarr not doing its job.
+// Radarr shows a movie as monitored with no file whether it is unreleased or has failed to
+// download for years, so the two are counted separately.
 
-// Default and ceiling for how many movies come back. A homelab library runs to
-// hundreds of titles, and a full dump would bury the answer.
 const (
 	defaultMovieLimit = 25
 	maxMovieLimit     = 200
@@ -68,9 +62,7 @@ type Library struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// MovieFilter narrows what comes back. The counts in Library always describe
-// the whole library, whatever the filter is: "3 of your 412 movies match" is
-// two facts and both matter.
+// The counts in Library always describe the whole library, whatever the filter is.
 type MovieFilter struct {
 	Term          string // substring of the title, case-insensitive
 	OnlyMissing   bool
@@ -78,7 +70,6 @@ type MovieFilter struct {
 	Limit         int
 }
 
-// GetLibrary reports the movies Radarr knows about and how they are doing.
 func GetLibrary(ctx context.Context, f MovieFilter) (Library, error) {
 	c, err := newClient()
 	if err != nil {
@@ -214,8 +205,6 @@ func plural(n int, one, many string) string {
 	}
 	return many
 }
-
-// --- wire types -----------------------------------------------------------
 
 type movieJSON struct {
 	ID     int    `json:"id"`

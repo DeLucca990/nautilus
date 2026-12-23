@@ -9,17 +9,6 @@ import (
 	"sync"
 )
 
-// Jellyfin's own view of itself. The container can be up, the web UI can load,
-// and every playback can still fail — because the scheduled library scan has
-// been erroring for a week, because a plugin did not survive the last update,
-// or because the disk the transcodes are written to is full while the disk the
-// media is on has terabytes free.
-//
-// The encoding configuration is here for a reason the version number is not: a
-// server with no hardware acceleration configured is indistinguishable from a
-// healthy one until the first person plays something their client cannot take
-// directly, and then it is indistinguishable from a server under attack.
-
 // Below this, a transcode has nowhere to write. Jellyfin buffers segments ahead
 // of the viewer, so a 4K stream can want several gigabytes of it, and the
 // failure when it runs out is a playback that stops rather than a disk error.
@@ -90,12 +79,8 @@ type Health struct {
 	StandingWarnings []string `json:"standing_warnings,omitempty" jsonschema:"the subset of warnings that describe a configuration rather than a fault happening now; each also appears in warnings"`
 }
 
-// GetHealth reports whether Jellyfin itself is in a state to do its job.
-//
-// Four of the five reads are administrator-only, and a key without those rights
-// fails them one at a time. Each failure becomes a warning rather than an error,
-// on the same rule the *arr health tools follow: a check that could not run must
-// not withhold the ones that did.
+// Four of the five reads are administrator-only. One that fails becomes a warning
+// rather than an error, so it does not withhold the others.
 func GetHealth(ctx context.Context) (Health, error) {
 	c, err := newClient()
 	if err != nil {
@@ -186,14 +171,9 @@ func GetHealth(ctx context.Context) (Health, error) {
 	return h, nil
 }
 
-// standingWarnings describe how the server is set up. They are true every
-// second of its life rather than at this moment, which is what separates them
-// from everything in healthWarnings — see Health.StandingWarnings.
-//
-// The encoding settings are the whole of this category today. They are stated
-// even when nothing is transcoding, because that is the point: the cost is
-// invisible until the first stream that needs it, and by then it is a fire
-// rather than a setting.
+// standingWarnings are true every second of the server's life rather than at this
+// moment. They are stated even when nothing is transcoding: the cost is invisible
+// until the first stream that needs it.
 func standingWarnings(h Health) []string {
 	var out []string
 
@@ -281,10 +261,8 @@ func healthWarnings(h Health) []string {
 	return out
 }
 
-// notableTasks keeps what is worth reading out of the fifteen-odd scheduled
-// tasks: whatever is running, whatever last failed, and the library scan —
-// which is reported even when it succeeded, because "when did Jellyfin last
-// look at the disk" is a question with an answer here and nowhere else.
+// notableTasks keeps what is running, what last failed, and the library scan even when
+// it succeeded: it says when Jellyfin last looked at the disk.
 func notableTasks(raw []taskJSON) (out []Task, running, failed int) {
 	for _, r := range raw {
 		t := r.toTask()
@@ -322,9 +300,8 @@ func notableTasks(raw []taskJSON) (out []Task, running, failed int) {
 	return out, running, failed
 }
 
-// describeReadFailure keeps the reason a section is missing attached to the
-// section. A key without admin rights fails four of the five reads with the
-// same message, and saying so once per read is what makes the fix obvious.
+// A key without admin rights fails four of the five reads with the same message, and
+// saying so once per read is what makes the fix obvious.
 func describeReadFailure(what string, err error) string {
 	if errors.Is(err, ErrForbidden) {
 		return "could not read " + what + ": this API key is not an administrator key"
@@ -339,9 +316,6 @@ func nonEmpty(s, fallback string) string {
 	return s
 }
 
-// compactBytes renders a threshold inside a warning sentence. The renderer has
-// its own copy for table cells; this one exists so the collector never has to
-// reach into the presentation layer.
 func compactBytes(b uint64) string {
 	const unit = 1024
 	if b < unit {
@@ -358,8 +332,6 @@ func compactBytes(b uint64) string {
 	}
 	return fmt.Sprintf("%.0f%c", v, "KMGTPE"[exp])
 }
-
-// --- wire types -----------------------------------------------------------
 
 type systemInfoJSON struct {
 	ServerName                 string `json:"ServerName"`
@@ -392,9 +364,8 @@ type storageJSON struct {
 	} `json:"Libraries"`
 }
 
-// folders flattens Jellyfin's five named folders and every library path into
-// one list. The transcode temp comes first: it is the one whose filling up
-// breaks playback while every other reading still looks healthy.
+// The transcode temp comes first: it is the one whose filling up breaks playback while
+// every other reading still looks healthy.
 func (s storageJSON) folders() []FolderSpace {
 	var out []FolderSpace
 

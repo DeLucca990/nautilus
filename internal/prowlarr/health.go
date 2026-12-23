@@ -7,12 +7,6 @@ import (
 	"sync"
 )
 
-// Prowlarr's own view of itself. It keeps health checks for exactly the
-// failures that matter downstream — indexers backed off after failures, an app
-// it cannot push to, a FlareSolverr proxy that stopped answering — and those
-// are the reason Radarr and Sonarr can find nothing while every container is
-// up and healthy.
-
 type HealthIssue struct {
 	Type    string `json:"type" jsonschema:"ok, notice, warning or error"`
 	Source  string `json:"source,omitempty" jsonschema:"the check that reported it"`
@@ -43,7 +37,6 @@ type Health struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetHealth reports whether Prowlarr is in a state to feed the *arrs.
 func GetHealth(ctx context.Context) (Health, error) {
 	c, err := newClient()
 	if err != nil {
@@ -165,8 +158,6 @@ func healthWarnings(h Health, indexersRead, appsRead bool) []string {
 
 	return out
 }
-
-// --- wire types -----------------------------------------------------------
 
 type statusJSON struct {
 	Version   string `json:"version"`

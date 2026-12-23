@@ -9,17 +9,9 @@ import (
 	"sync"
 )
 
-// Bazarr's own view of itself. A Bazarr that is up and answering can still be
-// finding nothing, for three reasons none of which show from outside:
-//
-//   - every provider it has is throttled — the subtitle sites rate-limit
-//     aggressively, and a throttled provider is skipped silently until its
-//     timer runs out;
-//   - it has lost Sonarr or Radarr, so the library it is working from is
-//     frozen at whatever it last copied;
-//   - it has no language profile, or the items have none, so it wants nothing.
+// A Bazarr that is up can still find nothing: every provider throttled, Sonarr or
+// Radarr lost, or no language profile. None of those show from outside.
 
-// Provider is one enabled subtitle provider.
 type Provider struct {
 	Name      string `json:"name"`
 	Status    string `json:"status" jsonschema:"'Good', or the reason the provider is throttled — TooManyRequests, AuthenticationError, DownloadLimitExceeded and the like"`
@@ -27,7 +19,6 @@ type Provider struct {
 	Throttled bool   `json:"throttled"`
 }
 
-// HealthIssue is one of Bazarr's own health checks that is failing.
 type HealthIssue struct {
 	Object string `json:"object" jsonschema:"what the issue is about — a root folder path or a profile name"`
 	Issue  string `json:"issue"`
@@ -57,7 +48,6 @@ type Health struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetHealth reports whether Bazarr is in a state to find anything.
 func GetHealth(ctx context.Context) (Health, error) {
 	c, err := newClient()
 	if err != nil {
@@ -210,16 +200,12 @@ func throttledSummary(providers []Provider) string {
 	return strings.Join(parts, "; ")
 }
 
-// --- resetting the throttles --------------------------------------------------
-
-// ProviderReset is the outcome of clearing every provider throttle.
 type ProviderReset struct {
 	ClearedCount int        `json:"cleared_count" jsonschema:"providers that were throttled before the reset"`
 	Providers    []Provider `json:"providers" jsonschema:"every enabled provider, as Bazarr reports it after the reset"`
 	Warnings     []string   `json:"warnings,omitempty"`
 }
 
-// GetProviders reads the enabled providers, throttled first.
 func GetProviders(ctx context.Context) ([]Provider, error) {
 	c, err := newClient()
 	if err != nil {
@@ -262,13 +248,9 @@ func toProviders(raw []providerJSON) []Provider {
 	return out
 }
 
-// ResetProviders clears every throttle, then reads the providers back.
-//
-// A throttle is not always a nuisance to clear. TooManyRequests and
-// DownloadLimitExceeded are the site saying "not now", and clearing them sends
-// the next search straight back into the same wall; AuthenticationError means
-// the credentials are wrong and will be again on the first request. The result
-// says which of those it just cleared, so the reset is not mistaken for a fix.
+// Clearing a throttle is not always a fix: after TooManyRequests or
+// AuthenticationError the next search hits the same wall. The result names what it
+// cleared so the reset is not mistaken for one.
 func ResetProviders(ctx context.Context, before []Provider) (ProviderReset, error) {
 	c, err := newClient()
 	if err != nil {
@@ -313,8 +295,6 @@ func throttleAdvice(p Provider) []string {
 	}
 	return nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type statusJSON struct {
 	BazarrVersion   string  `json:"bazarr_version"`

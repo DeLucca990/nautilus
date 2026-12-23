@@ -11,14 +11,8 @@ import (
 	"strings"
 )
 
-// A test is the question the failure counts cannot answer: not "has this been
-// failing" but "does it work right now, and if not, why". Prowlarr logs in,
-// runs a query and reports what went wrong in its own words — a Cloudflare
-// challenge, an expired cookie, a site that moved domain.
-//
-// A test changes nothing in Prowlarr. It does reach the indexer, so it is not
-// free for a private tracker that counts requests, which is why the default is
-// every enabled indexer at once rather than a loop over them.
+// A test reaches the indexer, so it is not free on a private tracker that counts
+// requests.
 
 type IndexerTest struct {
 	ID     int      `json:"id"`
@@ -37,8 +31,6 @@ type TestReport struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// TestIndexers tests one indexer, by id or name, or every enabled one when
-// input is empty.
 func TestIndexers(ctx context.Context, input string) (TestReport, error) {
 	c, err := newClient()
 	if err != nil {

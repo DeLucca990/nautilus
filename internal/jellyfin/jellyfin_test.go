@@ -85,8 +85,6 @@ func TestSecondsSinceAcceptsBothLayouts(t *testing.T) {
 	}
 }
 
-// --- the mock ---------------------------------------------------------------
-
 // mockJellyfin serves canned responses and records what was asked of it.
 type mockJellyfin struct {
 	*httptest.Server
@@ -188,8 +186,6 @@ func TestSessionsAsksForTheActivityWindow(t *testing.T) {
 		t.Errorf("activeWithinSeconds = %q, want 900", got)
 	}
 }
-
-// --- what a stream costs ----------------------------------------------------
 
 func nowStamp() string { return time.Now().UTC().Format(time.RFC3339) }
 
@@ -404,8 +400,6 @@ func TestSessionWarnings(t *testing.T) {
 		t.Errorf("transcode reasons were dropped: %+v", s.Items[0])
 	}
 }
-
-// --- health -----------------------------------------------------------------
 
 func (m *mockJellyfin) withHealthDefaults() *mockJellyfin {
 	m.info = map[string]any{

@@ -7,21 +7,11 @@ import (
 	"strconv"
 )
 
-// Monitoring is the switch every other Sonarr operation reads.
+// A search filters unmonitored episodes out before asking an indexer, so it finds nothing for
+// an unmonitored season.
 //
-// A search finds nothing for an unmonitored season, and that is not a bug: the
-// search command is dispatched with monitoredOnly, so Sonarr filters those
-// episodes out before it asks an indexer anything. Without a way to flip the
-// switch, two ordinary requests had no path at all — "download only season 3"
-// of a show added with monitor=none, and "start following this season again" —
-// because the add options Sonarr offers are presets (firstSeason, lastSeason,
-// latestSeason) and none of them names an arbitrary season.
-//
-// It is done through the series resource rather than per episode. Sonarr's own
-// UpdateSeries compares each season's flag against the stored one and calls
-// SetEpisodeMonitoredBySeason for the ones that changed, so a single PUT
-// cascades to every episode of that season — including episodes that do not
-// exist yet, which a list of episode ids could not cover.
+// The flag is flipped on the series resource: Sonarr cascades it to every episode of the
+// season, including ones that do not exist yet, which a list of ids could not cover.
 
 type SeasonMonitorRequest struct {
 	SeriesID  int
@@ -29,9 +19,6 @@ type SeasonMonitorRequest struct {
 	Monitored bool
 }
 
-// SeasonMonitorPlan is the resolved request: which show, which season, what it
-// is now and what it would become. Built before the confirmation and again on
-// the retry, like every other resolution in this package.
 type SeasonMonitorPlan struct {
 	SeriesID int    `json:"series_id"`
 	Title    string `json:"title"`
@@ -57,10 +44,8 @@ type SeasonMonitorPlan struct {
 	body map[string]any
 }
 
-// Fingerprint reduces the plan to the values that decide what happens. The
-// episode count is in it because it is the size of the operation: switching on
-// a season that grew from 8 episodes to 24 between the confirmation and the
-// retry is not the change that was approved.
+// The episode count is in it because it is the size of the operation: a season that grew while
+// the question was open is not the change that was approved.
 func (p SeasonMonitorPlan) Fingerprint() []string {
 	return []string{
 		strconv.Itoa(p.SeriesID),
@@ -72,8 +57,6 @@ func (p SeasonMonitorPlan) Fingerprint() []string {
 	}
 }
 
-// PlanSeasonMonitor resolves the request against the live Sonarr and changes
-// nothing.
 func PlanSeasonMonitor(ctx context.Context, req SeasonMonitorRequest) (SeasonMonitorPlan, error) {
 	if req.SeriesID <= 0 {
 		return SeasonMonitorPlan{}, fmt.Errorf(
@@ -106,10 +89,8 @@ func PlanSeasonMonitor(ctx context.Context, req SeasonMonitorRequest) (SeasonMon
 			series.Title, req.Season, joinSeasonNumbers(seasons))
 	}
 
-	// Counted from the episodes themselves rather than from the season
-	// statistics, because the statistics are derived from the very flag this
-	// operation changes. A confirmation is only worth as much as the numbers in
-	// it, so a plan that cannot count is an error rather than a plan with zeros.
+	// Counted from the episodes, because the season statistics are derived from the very flag this
+	// changes.
 	counts, err := countSeason(ctx, series.ID, req.Season)
 	if err != nil {
 		return SeasonMonitorPlan{}, err
@@ -130,9 +111,6 @@ func PlanSeasonMonitor(ctx context.Context, req SeasonMonitorRequest) (SeasonMon
 		EpisodesMissing: counts.missing,
 	}
 
-	// Nothing to send when nothing would change, and nothing to build a body
-	// from either — a caller that asked for the state it already has gets told
-	// so rather than a write and a confirmation for a no-op.
 	if plan.AlreadySet {
 		return plan, nil
 	}
@@ -150,9 +128,6 @@ type seasonCounts struct {
 	total, onDisk, aired, missing int
 }
 
-// countSeason answers "how big is this season and how much of it is actually
-// outstanding" from the episode list, which says nothing about monitoring in
-// its air dates or its file ids and is therefore still true across the change.
 func countSeason(ctx context.Context, seriesID, season int) (seasonCounts, error) {
 	episodes, err := GetEpisodes(ctx, seriesID)
 	if err != nil {
@@ -178,10 +153,8 @@ func countSeason(ctx context.Context, seriesID, season int) (seasonCounts, error
 	return c, nil
 }
 
-// seriesBodyWithSeason flips one season's flag inside the stored resource and
-// leaves every other byte of it alone. Rebuilding the resource from this
-// package's own structs would drop everything they do not model — tags, the
-// quality profile, the path — and PUT would write those absences back.
+// Only the season's flag changes. A resource rebuilt from this package's structs would drop
+// every field they do not model, and PUT would write those absences back.
 func seriesBodyWithSeason(raw json.RawMessage, season int, monitored bool) (map[string]any, error) {
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil || len(body) == 0 {
@@ -228,9 +201,7 @@ type SeasonMonitorResult struct {
 	Warnings   []string `json:"warnings,omitempty"`
 }
 
-// SetSeasonMonitored performs the one request that changes something, then
-// re-reads the season to check that it took — the API answers before the
-// cascade to the episodes has necessarily finished.
+// The season is read again because the API answers before the cascade has finished.
 func SetSeasonMonitored(ctx context.Context, plan SeasonMonitorPlan) (SeasonMonitorResult, error) {
 	res := SeasonMonitorResult{
 		SeriesID:         plan.SeriesID,
@@ -259,11 +230,8 @@ func SetSeasonMonitored(ctx context.Context, plan SeasonMonitorPlan) (SeasonMoni
 	}
 	res.Changed = true
 
-	// Verify the flag, and only the flag. The counts are deliberately kept as
-	// the plan measured them: the season statistics Sonarr reports back are
-	// derived from this very flag, so re-reading them would rewrite "13 episodes
-	// to fetch" into whatever the new monitoring state implies — which is how
-	// the number the user just approved would stop matching the result.
+	// Only the flag: the statistics are derived from it, so re-reading them would change the number
+	// the user just approved.
 	if series, err := GetSeries(ctx, plan.SeriesID); err == nil {
 		for _, s := range series.Seasons {
 			if s.Number != plan.Season {
@@ -295,9 +263,7 @@ func seasonMonitorWarnings(plan SeasonMonitorPlan, res SeasonMonitorResult) []st
 		return out
 	}
 
-	// The switch that outranks this one. Sonarr rejects a grab for an episode of
-	// an unmonitored series whatever the season says, so switching the season on
-	// and stopping there leaves someone waiting for downloads that cannot start.
+	// Sonarr rejects a grab for an unmonitored series whatever the season says.
 	if !plan.SeriesMonitored {
 		out = append(out, fmt.Sprintf(
 			"%s itself is not monitored, so Sonarr will still not grab anything for this "+
@@ -305,8 +271,7 @@ func seasonMonitorWarnings(plan SeasonMonitorPlan, res SeasonMonitorResult) []st
 			plan.Title))
 	}
 
-	// Monitoring is not a search. Without this, the natural reading of a
-	// successful result is that episodes are on their way.
+	// Monitoring is not a search.
 	if res.EpisodesMissing > 0 {
 		out = append(out, fmt.Sprintf(
 			"%d aired %s of season %d %s still missing, and monitoring does not start a "+

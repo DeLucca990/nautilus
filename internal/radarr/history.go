@@ -12,21 +12,11 @@ import (
 	"time"
 )
 
-// History answers "why did it pick that one" and "what happened to it": which
-// release was grabbed from which indexer, whether it imported, whether it
-// failed and why, whether a better file replaced it. The blocklist is the
-// other half — releases Radarr will never grab again — and a movie that
-// "cannot be found" is sometimes a movie whose only releases are on it.
-//
-// Also here: the calendar, and the download client test that the health tool
-// runs on request.
-
 const (
 	defaultHistoryLimit = 25
 	maxHistoryLimit     = 200
 )
 
-// HistoryEvent is one thing that happened to a movie.
 type HistoryEvent struct {
 	Event      string `json:"event" jsonschema:"grabbed, imported, failed, deleted, renamed or ignored"`
 	Movie      string `json:"movie,omitempty"`
@@ -39,7 +29,6 @@ type HistoryEvent struct {
 	SecondsAgo uint64 `json:"seconds_ago"`
 }
 
-// BlocklistEntry is a release Radarr will not grab again.
 type BlocklistEntry struct {
 	Release    string `json:"release"`
 	Indexer    string `json:"indexer,omitempty"`
@@ -55,8 +44,6 @@ type History struct {
 	Warnings  []string         `json:"warnings,omitempty"`
 }
 
-// GetHistory reads one movie's history and blocklist, or the most recent
-// events across the library when movieID is 0.
 func GetHistory(ctx context.Context, movieID, limit int) (History, error) {
 	c, err := newClient()
 	if err != nil {
@@ -135,8 +122,6 @@ func GetHistory(ctx context.Context, movieID, limit int) (History, error) {
 	return out, nil
 }
 
-// --- calendar ----------------------------------------------------------------
-
 type CalendarEntry struct {
 	MovieID   int    `json:"movie_id"`
 	Movie     string `json:"movie"`
@@ -152,7 +137,6 @@ type Calendar struct {
 	Entries []CalendarEntry `json:"entries" jsonschema:"in date order"`
 }
 
-// GetCalendar lists the release dates of monitored movies in a window.
 func GetCalendar(ctx context.Context, pastDays, days int) (Calendar, error) {
 	c, err := newClient()
 	if err != nil {
@@ -198,17 +182,13 @@ func GetCalendar(ctx context.Context, pastDays, days int) (Calendar, error) {
 	return out, nil
 }
 
-// --- download clients ----------------------------------------------------------
-
-// ClientTest is one download client's test result.
 type ClientTest struct {
 	Name   string   `json:"name"`
 	Passed bool     `json:"passed"`
 	Errors []string `json:"errors,omitempty"`
 }
 
-// TestDownloadClients has Radarr test every enabled download client. It
-// changes nothing; it is how "Radarr sends grabs nowhere" becomes a reason.
+// It changes nothing.
 func TestDownloadClients(ctx context.Context) ([]ClientTest, error) {
 	c, err := newClient()
 	if err != nil {
@@ -263,8 +243,6 @@ func TestDownloadClients(ctx context.Context) ([]ClientTest, error) {
 	}
 	return out, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type historyJSON struct {
 	MovieID     int    `json:"movieId"`

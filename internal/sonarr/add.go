@@ -10,19 +10,10 @@ import (
 	"strings"
 )
 
-// Adding a series is split in two on purpose: Plan resolves everything and
-// changes nothing, Add performs the one request that does.
-//
-// The split exists for the confirmation round trip. The handler plans on the
-// first pass to build the message a human reads, and plans again on the retry
-// to recompute the fingerprint. Both passes see the same resolved plan — the
-// profile, the folder, the title, how much of the show is about to be monitored
-// — so what runs is what was shown, and a resolution that shifted in between (a
-// profile renamed, the series added by someone else) changes the fingerprint and
-// stops the add rather than completing it against different values.
+// Plan resolves everything and changes nothing; Add performs the one request that
+// does. The plan is made again after the approval, so a resolution that shifted
+// meanwhile changes the fingerprint and stops the add.
 
-// What Sonarr will monitor once the series is added. This is the parameter with
-// no equivalent in Radarr and the one that decides the size of the operation:
 // "all" on a nine-season show is several hundred episodes.
 var monitorValues = []string{
 	"all", "future", "missing", "existing", "recent",
@@ -86,17 +77,13 @@ func Lookup(ctx context.Context, term string, limit int) ([]LookupResult, error)
 	return out, nil
 }
 
-// lookupSeries is the one endpoint Sonarr offers for finding a show that is not
-// in the library yet. Unlike Radarr it has no by-id variant — an id is expressed
-// as a `tvdb:` prefixed term, which is why AddRequest resolution goes through
-// the same call.
+// Sonarr has no lookup by id: one is expressed as a `tvdb:` prefixed term.
 func lookupSeries(ctx context.Context, c *client, term string) ([]lookupJSON, error) {
 	var records []lookupJSON
 	err := c.do(ctx, "GET", "/series/lookup", url.Values{"term": {term}}, nil, &records, lookupTimeout)
 	return records, err
 }
 
-// AddRequest is what the caller asked for, before anything is resolved.
 type AddRequest struct {
 	TvdbID int
 
@@ -109,8 +96,6 @@ type AddRequest struct {
 	SeriesType   string
 }
 
-// AddPlan is the resolved request: exactly what would be sent, in the words a
-// human reads before approving it.
 type AddPlan struct {
 	TvdbID int    `json:"tvdb_id"`
 	Title  string `json:"title"`
@@ -135,14 +120,8 @@ type AddPlan struct {
 	body map[string]any
 }
 
-// Fingerprint is the plan reduced to the values that decide what happens, in a
-// fixed order. Two plans that would produce different libraries produce
-// different fingerprints.
-//
-// PosterURL is deliberately absent. It changes nothing about what gets added,
-// and the metadata provider rotates those paths — including it would turn an
-// unrelated image change between the confirmation and the retry into a refused
-// approval, which trains people to re-approve without reading.
+// PosterURL is deliberately absent: it changes nothing about what gets added, and
+// the provider rotates those paths, which would refuse approvals for no reason.
 func (p AddPlan) Fingerprint() []string {
 	return []string{
 		strconv.Itoa(p.TvdbID),
@@ -157,8 +136,7 @@ func (p AddPlan) Fingerprint() []string {
 	}
 }
 
-// Plan resolves an add request against the live Sonarr and changes nothing. It
-// fails on anything ambiguous rather than picking for the user.
+// It fails on anything ambiguous rather than picking for the user.
 func Plan(ctx context.Context, req AddRequest) (AddPlan, error) {
 	if req.TvdbID <= 0 {
 		return AddPlan{}, fmt.Errorf(
@@ -252,10 +230,8 @@ func Plan(ctx context.Context, req AddRequest) (AddPlan, error) {
 	return plan, nil
 }
 
-// pickByTvdbID selects the one result that actually is the show that was asked
-// for. Sonarr answers a `tvdb:` term with a list, and a list is not an identity
-// — taking the first element would add whatever the metadata service decided to
-// rank highest for an id it did not recognise.
+// Sonarr answers a `tvdb:` term with a list; taking the first would add whatever ranked
+// highest for an id it did not recognise.
 func pickByTvdbID(raw []json.RawMessage, tvdbID int) (map[string]any, lookupJSON, error) {
 	for _, entry := range raw {
 		var series lookupJSON
@@ -299,8 +275,7 @@ type AddResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Add performs the one request that changes something. It takes a plan rather
-// than a request, so it cannot resolve anything the user was not shown.
+// It takes a plan, so it cannot resolve anything the user was not shown.
 func Add(ctx context.Context, plan AddPlan) (AddResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -345,8 +320,6 @@ func Add(ctx context.Context, plan AddPlan) (AddResult, error) {
 	return res, nil
 }
 
-// --- resolution -----------------------------------------------------------
-
 type QualityProfile struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -359,8 +332,6 @@ type RootFolder struct {
 	FreeSpace  int64  `json:"freeSpace"`
 }
 
-// GetQualityProfiles and GetRootFolders exist so a failed resolution can be
-// answered with the actual choices rather than "not found".
 func GetQualityProfiles(ctx context.Context) ([]QualityProfile, error) {
 	c, err := newClient()
 	if err != nil {
@@ -469,9 +440,7 @@ func resolveRootFolder(ctx context.Context, c *client, want string) (RootFolder,
 	return chosen, nil
 }
 
-// matchValue accepts the enum value in whatever case it was typed and returns
-// it in the spelling Sonarr expects, which is camelCase and would otherwise be
-// rejected for a capital letter.
+// Sonarr's enum values are camelCase, and it rejects any other spelling.
 func matchValue(allowed []string, want string) (string, error) {
 	i := slices.IndexFunc(allowed, func(v string) bool { return strings.EqualFold(v, want) })
 	if i < 0 {
@@ -495,8 +464,6 @@ func joinFolders(fs []RootFolder) string {
 	}
 	return strings.Join(paths, ", ")
 }
-
-// --- wire types -----------------------------------------------------------
 
 type lookupJSON struct {
 	ID      int    `json:"id"`
@@ -554,9 +521,7 @@ func (r lookupJSON) seasonCount() int {
 	return n
 }
 
-// episodeCount is what the metadata provider claims the show has. It is the
-// size of what an add with monitor=all is about to go looking for, and it is
-// absent often enough that the confirmation has to survive without it.
+// What the metadata provider claims, which is often absent.
 func (r lookupJSON) episodeCount() int {
 	if r.Statistics != nil && r.Statistics.TotalEpisodeCount > 0 {
 		return r.Statistics.TotalEpisodeCount

@@ -8,16 +8,9 @@ import (
 	"strings"
 )
 
-// Hardware acceleration is the setting with the widest blast radius on this
-// server: every transcode goes through it. Set to a backend the machine does
-// not have — or has, but the container cannot see — and every stream that
-// needs a transcode fails, for everyone, until it is set back.
-//
-// So the change is narrow (the backend, its device, which codecs are decoded
-// in hardware, whether encoding is too), the confirmation states the current
-// values as the way back, and the result says how to prove it worked: play
-// something that needs a transcode and check jellyfin_active_sessions reports
-// a hardware transcode rather than a software one.
+// Every transcode goes through this setting: pointed at a backend the container cannot
+// see, all of them fail until it is set back. So the confirmation states the current
+// values as the way back.
 
 var accelBackends = []string{"none", "qsv", "vaapi", "nvenc", "amf", "videotoolbox", "rkmpp", "v4l2m2m"}
 
@@ -40,7 +33,6 @@ type EncodingPlan struct {
 	options map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p EncodingPlan) Summary() string { return summarize(p.Changes) }
 
 type EncodingResult struct {
@@ -49,7 +41,6 @@ type EncodingResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanEncoding resolves a transcoding change without making it.
 func PlanEncoding(ctx context.Context, req EncodingRequest) (EncodingPlan, error) {
 	if req.Acceleration == "" && req.Device == "" && req.DecodeCodecs == nil &&
 		req.HardwareEncoding == nil && req.Tonemapping == nil {
@@ -156,7 +147,6 @@ func PlanEncoding(ctx context.Context, req EncodingRequest) (EncodingPlan, error
 	return p, nil
 }
 
-// SetEncoding applies a planned transcoding change.
 func SetEncoding(ctx context.Context, p EncodingPlan) (EncodingResult, error) {
 	c, err := newClient()
 	if err != nil {

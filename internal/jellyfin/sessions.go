@@ -9,18 +9,8 @@ import (
 	"strings"
 )
 
-// Sessions is the one question no other tool on this server can answer: why the
-// CPU is busy.
-//
-// nautilus_overview deliberately reports no CPU, because a media server
-// transcoding looks exactly like one in trouble. This is the reading that tells
-// the two apart — and it does so at a finer grain than Jellyfin's own
-// "Transcode" label, which covers both a remux costing nothing and a 4K HEVC
-// re-encode saturating every core. What separates them is IsVideoDirect: if the
-// video stream is passing through untouched, only the container or the audio is
-// being rewritten. If it is not, ffmpeg is re-encoding every frame, and whether
-// that lands on a GPU or on the CPU is the difference between a busy server and
-// an unusable one.
+// Jellyfin's "Transcode" label covers both a remux costing nothing and a re-encode
+// saturating every core. IsVideoDirect is what separates them.
 
 // The window Jellyfin is asked about. A session that is playing something
 // checks in every few seconds, so nothing being watched can fall outside this;
@@ -96,7 +86,6 @@ type SessionOptions struct {
 	IncludeIdle bool
 }
 
-// GetSessions reports what Jellyfin is serving right now.
 func GetSessions(ctx context.Context, opts SessionOptions) (Sessions, error) {
 	c, err := newClient()
 	if err != nil {
@@ -157,7 +146,6 @@ func GetSessions(ctx context.Context, opts SessionOptions) (Sessions, error) {
 	return s, nil
 }
 
-// workSeverity ranks sessions for display order. Lower sorts first.
 func workSeverity(s Session) int {
 	if s.Stale {
 		return 0
@@ -176,8 +164,7 @@ func workSeverity(s Session) int {
 	}
 }
 
-// Built here rather than in the renderer so that
-// the overview sees them too.
+// Built here rather than in the renderer so that the overview sees them too.
 func sessionWarnings(s Sessions) []string {
 	var out []string
 
@@ -255,8 +242,6 @@ func (s Session) who() string {
 		return "a session"
 	}
 }
-
-// --- wire types -----------------------------------------------------------
 
 type sessionJSON struct {
 	ID                 string `json:"Id"`
@@ -358,9 +343,8 @@ func (r sessionJSON) toSession() Session {
 	return s
 }
 
-// classifyWork is the judgement this whole file exists for. PlayMethod says
-// what protocol was chosen; the transcode's own IsVideoDirect says whether any
-// frame is actually being re-encoded, and the acceleration type says on what.
+// PlayMethod says what protocol was chosen; IsVideoDirect says whether any frame is
+// being re-encoded, and the acceleration type says on what.
 func classifyWork(r sessionJSON) string {
 	t := r.TranscodingInfo
 	if t == nil {

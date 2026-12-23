@@ -12,16 +12,9 @@ import (
 	"time"
 )
 
-// Adding an indexer starts from one of the site definitions Prowlarr ships —
-// several hundred of them, each a template with the settings that site needs.
-// The whole catalogue is one request of several megabytes, so it is read once
-// and kept for an hour: definitions change when Prowlarr updates them, not
-// between two calls of a conversation.
-//
-// A definition's settings are where the credentials go, so the confirmation
-// shows which settings were filled in and masks every one Prowlarr marks as
-// secret. Nothing here ever reads a secret back out of Prowlarr: the values
-// that are masked are the ones the caller just supplied.
+// The catalogue is one request of several megabytes, so it is kept for an hour. A
+// definition's settings are where the credentials go: the confirmation masks every
+// one Prowlarr marks as secret.
 
 const (
 	definitionsTTL     = time.Hour
@@ -31,7 +24,6 @@ const (
 	maxDefinitionLimit     = 50
 )
 
-// DefinitionField is one setting a definition takes.
 type DefinitionField struct {
 	Name    string   `json:"name" jsonschema:"what prowlarr_indexer_add's 'settings' takes as the key"`
 	Label   string   `json:"label,omitempty"`
@@ -44,7 +36,6 @@ type DefinitionField struct {
 	optionValues []any
 }
 
-// Definition is one site Prowlarr knows how to talk to.
 type Definition struct {
 	Name        string `json:"name"`
 	Definition  string `json:"definition" jsonschema:"what prowlarr_indexer_add takes"`
@@ -74,7 +65,6 @@ var (
 	schemaMeta []definitionJSON
 )
 
-// schema reads the catalogue, from the cache when it is fresh.
 func (c *client) schema(ctx context.Context) ([]json.RawMessage, []definitionJSON, error) {
 	schemaMu.Lock()
 	defer schemaMu.Unlock()
@@ -97,7 +87,6 @@ func (c *client) schema(ctx context.Context) ([]json.RawMessage, []definitionJSO
 	return raw, meta, nil
 }
 
-// GetDefinitions searches the catalogue by name.
 func GetDefinitions(ctx context.Context, term, protocol, privacy string, limit int) (Definitions, error) {
 	c, err := newClient()
 	if err != nil {
@@ -172,7 +161,6 @@ func GetDefinitions(ctx context.Context, term, protocol, privacy string, limit i
 	return out, nil
 }
 
-// addedDefinitions is the set of definitions already in use, lower-cased.
 func (c *client) addedDefinitions(ctx context.Context) (map[string]bool, error) {
 	var raw []indexerJSON
 	if err := c.get(ctx, "/indexer", nil, &raw); err != nil {
@@ -185,8 +173,6 @@ func (c *client) addedDefinitions(ctx context.Context) (map[string]bool, error) 
 	return out, nil
 }
 
-// --- adding ----------------------------------------------------------------------
-
 type AddRequest struct {
 	Definition string
 	Name       string
@@ -197,7 +183,6 @@ type AddRequest struct {
 	Disabled   bool
 }
 
-// SettingValue is one setting as the confirmation shows it.
 type SettingValue struct {
 	Name  string `json:"name"`
 	Value string `json:"value" jsonschema:"masked for a credential"`
@@ -230,7 +215,6 @@ type AddResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanAdd builds an indexer from a definition without creating it.
 func PlanAdd(ctx context.Context, req AddRequest) (AddPlan, error) {
 	if strings.TrimSpace(req.Definition) == "" {
 		return AddPlan{}, fmt.Errorf("a 'definition' is required — prowlarr_indexer_definitions " +
@@ -430,8 +414,6 @@ func (c *client) resolveTags(ctx context.Context, want []string) ([]int, []strin
 	return ids, labels, nil
 }
 
-// findField finds a setting by name or label, returning the object to edit
-// and its description.
 func findField(fields []any, def Definition, name string) (map[string]any, DefinitionField, error) {
 	for _, spec := range def.Settings {
 		if !strings.EqualFold(spec.Name, name) && !strings.EqualFold(spec.Label, name) {
@@ -494,8 +476,6 @@ func profileList(ps []AppProfile) string {
 	}
 	return strings.Join(names, ", ")
 }
-
-// --- wire types -----------------------------------------------------------
 
 type definitionJSON struct {
 	Name           string      `json:"name"`

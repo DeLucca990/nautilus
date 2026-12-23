@@ -9,14 +9,9 @@ import (
 	"strings"
 )
 
-// A language profile is Bazarr's answer to "which subtitles should this have".
-// Every movie and series points at one — or at none, in which case Bazarr
-// considers nothing missing and will never search for it on its own. That is
-// the state most "why has this no subtitles" questions end in, and it is
-// invisible from the wanted list, which only knows about what a profile asks
-// for.
+// An item with no profile wants nothing: Bazarr never searches for it, and the wanted
+// list does not show it.
 
-// ProfileLanguage is one entry of a profile.
 type ProfileLanguage struct {
 	Code2  string `json:"code2"`
 	Name   string `json:"name,omitempty"`
@@ -24,7 +19,6 @@ type ProfileLanguage struct {
 	HI     bool   `json:"hi,omitempty" jsonschema:"hearing-impaired subtitles, with sound descriptions"`
 }
 
-// Profile is a language profile, with its languages spelled out.
 type Profile struct {
 	ID        int               `json:"id"`
 	Name      string            `json:"name"`
@@ -33,7 +27,6 @@ type Profile struct {
 	Tag       string            `json:"tag,omitempty" jsonschema:"items carrying this *arr tag get this profile automatically when Bazarr first syncs them"`
 }
 
-// Describe is the one-line form a confirmation or a table shows.
 func (p Profile) Describe() string {
 	parts := make([]string, 0, len(p.Languages))
 	for _, l := range p.Languages {
@@ -55,7 +48,6 @@ func (p Profile) Describe() string {
 	return strings.Join(parts, ", ")
 }
 
-// GetProfiles lists the language profiles, with language names resolved.
 func GetProfiles(ctx context.Context) ([]Profile, error) {
 	c, err := newClient()
 	if err != nil {
@@ -80,9 +72,8 @@ func (c *client) profiles(ctx context.Context) ([]Profile, error) {
 	return out, nil
 }
 
-// ResolveProfile finds a profile by name or id. "none" is a valid answer and
-// comes back as the zero Profile with none=true: it is how a movie is told to
-// stop wanting subtitles at all.
+// "none" is a valid answer and comes back as the zero Profile with none=true: it is
+// how a movie is told to stop wanting subtitles.
 func ResolveProfile(ctx context.Context, input string) (p Profile, none bool, err error) {
 	profiles, err := GetProfiles(ctx)
 	if err != nil {
@@ -126,7 +117,6 @@ func resolveProfile(profiles []Profile, input string) (Profile, bool, error) {
 		input, strings.Join(names, ", "))
 }
 
-// profileByID is the name a movie's profileId stands for.
 func profileByID(profiles []Profile, id int) (Profile, bool) {
 	if id == 0 {
 		return Profile{}, false
@@ -139,9 +129,6 @@ func profileByID(profiles []Profile, id int) (Profile, bool) {
 	return Profile{}, false
 }
 
-// --- assigning --------------------------------------------------------------
-
-// ProfileChange is the outcome of pointing a movie or series at a profile.
 type ProfileChange struct {
 	Kind  string `json:"kind" jsonschema:"movie or series"`
 	ID    int    `json:"id" jsonschema:"the Radarr movie id or Sonarr series id"`
@@ -155,9 +142,8 @@ type ProfileChange struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// SetMovieProfile points one movie at a profile, or at none. Bazarr recomputes
-// what is missing as part of the same request, so the answer can say what the
-// change made it want.
+// Bazarr recomputes what is missing as part of the same request, so the answer can say
+// what the change made it want.
 func SetMovieProfile(ctx context.Context, m Movie, p Profile, none bool) (ProfileChange, error) {
 	c, err := newClient()
 	if err != nil {
@@ -182,7 +168,6 @@ func SetMovieProfile(ctx context.Context, m Movie, p Profile, none bool) (Profil
 	return res, nil
 }
 
-// SetSeriesProfile does the same for a whole series — every episode of it.
 func SetSeriesProfile(ctx context.Context, s Series, p Profile, none bool) (ProfileChange, error) {
 	c, err := newClient()
 	if err != nil {
@@ -241,8 +226,6 @@ func nonEmpty(s, fallback string) string {
 	}
 	return s
 }
-
-// --- wire types -----------------------------------------------------------
 
 type profileJSON struct {
 	ProfileID int    `json:"profileId"`

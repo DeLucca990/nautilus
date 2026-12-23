@@ -12,17 +12,9 @@ import (
 	"time"
 )
 
-// Manual import is the fix for a download that finished and was not imported:
-// the files are on disk, the episodes are still missing, and Sonarr's reason
-// is in the queue row. This is Sonarr's own Manual Import dialog — list what
-// Sonarr makes of each file, import the ones wanted, sending back exactly the
-// quality, languages and release group Sonarr parsed.
-//
-// A season pack is one download and many files, so the listing is per file
-// and each file names the episodes Sonarr matched it to. A file matched to no
-// episode cannot be imported from here: which episode it is, is exactly the
-// judgement Sonarr could not make, and guessing it would put the wrong file
-// behind an episode.
+// Sonarr's own Manual Import dialog, for a download that finished and was not imported. A
+// file matched to no episode cannot be imported from here: guessing would put the wrong
+// file behind an episode.
 
 const importTTL = 30 * time.Minute
 
@@ -59,8 +51,6 @@ var (
 	importCache = map[string]cachedImport{}
 )
 
-// GetImportCandidates reads what Sonarr makes of a finished download, by
-// queue id, or of any folder it can see.
 func GetImportCandidates(ctx context.Context, queueID int, folder string) (ImportCandidates, error) {
 	c, err := newClient()
 	if err != nil {
@@ -144,7 +134,6 @@ type ImportPlan struct {
 	body []map[string]any
 }
 
-// Key is what the fingerprint covers: every path and the episodes it goes to.
 func (p ImportPlan) Key() string {
 	parts := make([]string, 0, len(p.Files))
 	for _, f := range p.Files {
@@ -160,7 +149,6 @@ type ImportResult struct {
 	Warnings      []string   `json:"warnings,omitempty"`
 }
 
-// PlanImport resolves candidate ids.
 func PlanImport(ids []string) (ImportPlan, error) {
 	if len(ids) == 0 {
 		return ImportPlan{}, fmt.Errorf("'ids' is required — sonarr_import_candidates lists them")
@@ -196,7 +184,6 @@ func PlanImport(ids []string) (ImportPlan, error) {
 	return p, nil
 }
 
-// Import runs Sonarr's ManualImport command for the planned files.
 func Import(ctx context.Context, p ImportPlan) (ImportResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -222,8 +209,6 @@ func baseName(path string) string {
 	}
 	return path
 }
-
-// --- wire types -----------------------------------------------------------
 
 type manualImportJSON struct {
 	Path   string `json:"path"`

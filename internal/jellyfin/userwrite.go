@@ -11,7 +11,6 @@ import (
 	"strings"
 )
 
-// Change is one field, before and after.
 type Change struct {
 	Field string `json:"field"`
 	From  string `json:"from"`
@@ -25,8 +24,6 @@ func summarize(changes []Change) string {
 	}
 	return strings.Join(parts, "; ")
 }
-
-// --- playback preferences ------------------------------------------------------
 
 type PreferencesRequest struct {
 	User              string
@@ -46,7 +43,6 @@ type PreferencesPlan struct {
 	config map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p PreferencesPlan) Summary() string { return summarize(p.Changes) }
 
 type UserChangeResult struct {
@@ -55,7 +51,6 @@ type UserChangeResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanPreferences resolves a preference change without making it.
 func PlanPreferences(ctx context.Context, req PreferencesRequest) (PreferencesPlan, error) {
 	if req.AudioLanguage == nil && req.SubtitleLanguage == nil && req.SubtitleMode == "" &&
 		req.RememberSubtitles == nil {
@@ -147,7 +142,6 @@ func PlanPreferences(ctx context.Context, req PreferencesRequest) (PreferencesPl
 	return p, nil
 }
 
-// SetPreferences applies a planned preference change and reads the user back.
 func SetPreferences(ctx context.Context, p PreferencesPlan) (UserChangeResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -167,8 +161,6 @@ func SetPreferences(ctx context.Context, p PreferencesPlan) (UserChangeResult, e
 		"the preference applies when playback starts, so anything already playing keeps its "+
 			"tracks; some third-party apps (Kodi, Infuse) apply their own track rules instead"))
 }
-
-// --- access -------------------------------------------------------------------
 
 type AccessRequest struct {
 	User              string
@@ -190,13 +182,9 @@ type AccessPlan struct {
 	policy map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p AccessPlan) Summary() string { return summarize(p.Changes) }
 
-// PlanAccess resolves an access change without making it. It covers what a
-// household actually changes — which libraries, how much bandwidth away from
-// home, whether video may be transcoded, whether the account works at all — and
-// deliberately not administrator rights or passwords.
+// Administrator rights and passwords are deliberately not offered.
 func PlanAccess(ctx context.Context, req AccessRequest) (AccessPlan, error) {
 	if req.Libraries == nil && req.RemoteBitrateMbps == nil && req.VideoTranscoding == nil &&
 		req.Remuxing == nil && req.Disabled == nil {
@@ -310,7 +298,6 @@ func PlanAccess(ctx context.Context, req AccessRequest) (AccessPlan, error) {
 	return p, nil
 }
 
-// SetAccess applies a planned access change and reads the user back.
 func SetAccess(ctx context.Context, p AccessPlan) (UserChangeResult, error) {
 	c, err := newClient()
 	if err != nil {

@@ -11,20 +11,12 @@ import (
 	"time"
 )
 
-// The indexer list answers "which of my indexers actually work".
+// Prowlarr lists an indexer as enabled even while it is backed off after failures, so
+// each one here carries its failure state and its numbers for the last week.
 //
-// Prowlarr's own list shows an indexer as enabled whether it has answered
-// every query this week or has been failing since Tuesday and is backed off
-// until tonight. Those are opposite situations, and the second is invisible
-// downstream: Radarr and Sonarr still list it, and simply get nothing from it.
-// So each indexer here carries its failure state and its numbers for the last
-// week — queries, failures, grabs, response time — and failing ones sort first.
-//
-// Credentials never leave this package. An indexer's fields hold usernames,
-// passwords, cookies and API keys, and none of them are read into anything a
-// tool returns.
+// Credentials never leave this package: usernames, passwords, cookies and API keys are
+// not read into anything a tool returns.
 
-// How far back the per-indexer numbers go.
 const statsWindow = 7 * 24 * time.Hour
 
 // A failure rate worth a warning, once there are enough queries to mean it.
@@ -33,7 +25,6 @@ const (
 	minQueriesToJudge = 10
 )
 
-// Indexer is one indexer as this server reports it.
 type Indexer struct {
 	ID         int    `json:"id"`
 	Name       string `json:"name"`
@@ -66,7 +57,6 @@ type Indexer struct {
 	tagIDs []int
 }
 
-// FailureRate is failed queries over queries, or 0 when there were none.
 func (ix Indexer) FailureRate() float64 {
 	if ix.Queries == 0 {
 		return 0
@@ -236,8 +226,6 @@ func indexerWarnings(out Indexers, term string) []string {
 	return w
 }
 
-// --- resolving one ------------------------------------------------------------
-
 // ResolveIndexer finds one indexer by id or by name. A name matches exactly,
 // or as a substring when that names exactly one indexer.
 func ResolveIndexer(ctx context.Context, input string) (Indexer, error) {
@@ -310,10 +298,6 @@ func resolveIndexer(all []Indexer, input string) (Indexer, error) {
 	}
 }
 
-// --- sync profiles and tags ---------------------------------------------------
-
-// AppProfile is a sync profile: which kinds of search the *arrs may use an
-// indexer for.
 type AppProfile struct {
 	ID                      int    `json:"id"`
 	Name                    string `json:"name"`
@@ -323,7 +307,6 @@ type AppProfile struct {
 	MinimumSeeders          int    `json:"minimum_seeders"`
 }
 
-// Describe is the one-line form a confirmation shows.
 func (p AppProfile) Describe() string {
 	var on []string
 	if p.EnableRSS {
@@ -341,7 +324,6 @@ func (p AppProfile) Describe() string {
 	return strings.Join(on, ", ")
 }
 
-// GetAppProfiles lists the sync profiles.
 func GetAppProfiles(ctx context.Context) ([]AppProfile, error) {
 	c, err := newClient()
 	if err != nil {
@@ -369,7 +351,6 @@ func (c *client) appProfiles(ctx context.Context) ([]AppProfile, error) {
 	return out, nil
 }
 
-// resolveAppProfile finds a sync profile by name or id.
 func resolveAppProfile(profiles []AppProfile, input string) (AppProfile, error) {
 	want := strings.TrimSpace(input)
 	if id, err := strconv.Atoi(want); err == nil {
@@ -392,13 +373,11 @@ func resolveAppProfile(profiles []AppProfile, input string) (AppProfile, error) 
 		input, strings.Join(names, ", "))
 }
 
-// Tag is a Prowlarr tag.
 type Tag struct {
 	ID    int    `json:"id"`
 	Label string `json:"label"`
 }
 
-// GetTags lists the tags.
 func GetTags(ctx context.Context) ([]Tag, error) {
 	c, err := newClient()
 	if err != nil {
@@ -457,8 +436,6 @@ func compact(s uint64) string {
 		return fmt.Sprintf("%dd%dh", int(d.Hours())/24, int(d.Hours())%24)
 	}
 }
-
-// --- wire types -----------------------------------------------------------
 
 type indexerJSON struct {
 	ID             int    `json:"id"`

@@ -34,8 +34,6 @@ func TestNormalizeBaseURL(t *testing.T) {
 	}
 }
 
-// --- the mock --------------------------------------------------------------------
-
 type mockProwlarr struct {
 	*httptest.Server
 
@@ -229,8 +227,6 @@ func containsSubstring(list []string, sub string) bool {
 	return false
 }
 
-// --- indexers --------------------------------------------------------------------
-
 func TestIndexersPutTheFailingOneFirstWithItsNumbers(t *testing.T) {
 	m := newMockProwlarr(t)
 	failing := indexer(2, "Zeta", true)
@@ -283,8 +279,6 @@ func TestResolveIndexerRefusesAmbiguity(t *testing.T) {
 	}
 }
 
-// --- applications ------------------------------------------------------------------
-
 func TestApplicationsFollowProwlarrsTagRule(t *testing.T) {
 	m := newMockProwlarr(t)
 	m.indexers = []map[string]any{indexer(1, "Public", true), indexer(2, "AnimeOnly", true, 1)}
@@ -323,8 +317,6 @@ func TestSecretsNeverLeave(t *testing.T) {
 		}
 	}
 }
-
-// --- tests -------------------------------------------------------------------------
 
 // Prowlarr answers testall with 400 as soon as one indexer fails, and the body
 // is the full result list. Treating the 400 as an error would lose the answer.
@@ -373,8 +365,6 @@ func TestTestOneSendsTheStoredIndexerBack(t *testing.T) {
 		t.Errorf("report = %+v", rep)
 	}
 }
-
-// --- update ------------------------------------------------------------------------
 
 func TestUpdateSendsOnlyTheNamedFields(t *testing.T) {
 	m := newMockProwlarr(t)
@@ -426,8 +416,6 @@ func TestUpdateRefusesWhatItCannotDo(t *testing.T) {
 	}
 }
 
-// --- search ------------------------------------------------------------------------
-
 func TestSearchSortsBySeedersAndDropsDownloadLinks(t *testing.T) {
 	m := newMockProwlarr(t)
 	m.releases = []map[string]any{
@@ -455,8 +443,6 @@ func TestSearchSortsBySeedersAndDropsDownloadLinks(t *testing.T) {
 		t.Errorf("result = %+v", res)
 	}
 }
-
-// --- add ---------------------------------------------------------------------------
 
 func TestAddFromADefinitionMasksCredentials(t *testing.T) {
 	m := newMockProwlarr(t)
@@ -533,8 +519,6 @@ func TestAddRefusesWhatItCannotResolve(t *testing.T) {
 	}
 }
 
-// --- remove and sync ---------------------------------------------------------------
-
 func TestRemoveReachesAddOnlyAppsToo(t *testing.T) {
 	m := newMockProwlarr(t)
 	m.indexers = []map[string]any{indexer(1, "Tracker", true), indexer(2, "Other", true)}
@@ -582,8 +566,6 @@ func TestSyncSendsProwlarrsOwnCommand(t *testing.T) {
 		t.Error("a sync with nowhere to go should be refused")
 	}
 }
-
-// --- health and errors ---------------------------------------------------------------
 
 func TestHealthPassesProwlarrsChecksThrough(t *testing.T) {
 	m := newMockProwlarr(t)

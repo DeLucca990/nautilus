@@ -7,14 +7,9 @@ import (
 	"strconv"
 )
 
-// Searching a movie already in the library is its own operation, and without it
-// the library has a one-way door: a download that is removed from the queue
-// leaves the movie monitored and missing, and the only way back is to wait for
-// Radarr's next scheduled search. Adding it again is not the answer — Radarr
-// rejects that with "This movie has already been added", which is the correct
-// response to the wrong request.
+// Removing a download leaves the movie monitored and missing, and Radarr refuses to
+// add it again, so a search is the only way back before its next scheduled one.
 
-// The command Radarr runs for the Search button in its own UI.
 const searchCommand = "MoviesSearch"
 
 type SearchResult struct {
@@ -31,19 +26,9 @@ type SearchResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetMovie resolves one movie so an operation names the film it is about rather
-// than a number — in the confirmation and in the result.
-//
-// It takes Radarr's own id, and falls back to reading the number as a TMDB id.
-// The fallback is not politeness: a movie carries both, they are both plain
-// integers, and nothing about the value says which space it belongs to, so the
-// wrong one gets passed and the endpoint answers 404. Telling the caller off
-// leaves a correct request unfulfilled over a naming detail.
-//
-// Which one matched is visible to the caller without another return value:
-// movie.ID differs from what was asked for exactly when the fallback resolved
-// it. The confirmation says so, because on a destructive operation the film is
-// what the human should be checking, not the id.
+// GetMovie takes Radarr's own id and falls back to reading the number as a TMDB id:
+// both are plain integers, so the wrong one gets passed. The returned ID differs
+// from the one asked for exactly when the fallback resolved it.
 func GetMovie(ctx context.Context, movieID int) (Movie, error) {
 	if movieID <= 0 {
 		return Movie{}, fmt.Errorf("a movie_id is required — radarr_library_status lists them")
@@ -73,9 +58,7 @@ func GetMovie(ctx context.Context, movieID int) (Movie, error) {
 		movieID, movieID)
 }
 
-// Search asks Radarr to look for a release now. It returns as soon as the job
-// is queued: the search itself runs in Radarr and whatever it grabs shows up in
-// the download queue, which is where the outcome actually is.
+// It returns as soon as the job is queued; whatever it grabs shows up in the queue.
 func Search(ctx context.Context, movie Movie) (SearchResult, error) {
 	c, err := newClient()
 	if err != nil {

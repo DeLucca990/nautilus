@@ -9,15 +9,11 @@ import (
 	"strings"
 )
 
-// The queue is the one Sonarr view where "it is working on it" and "it has been
-// stuck for two days" look identical at a glance: both are a row with a title
-// and a progress bar. The difference is whether the download client still
-// reports a time remaining, so that is what this file makes explicit.
+// A working download and one stuck for two days look the same in the queue. The difference is
+// whether the download client still reports a time remaining.
 //
-// The Sonarr-specific part is that one download is not one row. A season pack
-// arrives as one file and appears in the queue once per episode it contains,
-// all sharing a downloadId — so removing "the row" removes every episode of
-// that pack. That is stated before a removal rather than discovered after one.
+// A season pack is one download and one row per episode, all sharing a downloadId, so
+// removing any row removes them all.
 
 // How many queue rows to ask for. Sonarr pages the queue at 10 by default,
 // which would silently hide most of a busy queue — and a single season pack can
@@ -71,10 +67,8 @@ type Queue struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetQueue returns everything the download queue is working on, worst first.
-// Unknown items — what the download client holds that Sonarr cannot match to a
-// series — are included: they occupy the client and are exactly what someone
-// would want to clear out.
+// Unknown items, which the download client holds and Sonarr cannot match to a series, are
+// included: they are exactly what someone would want to clear out.
 func GetQueue(ctx context.Context) (Queue, error) {
 	c, err := newClient()
 	if err != nil {
@@ -151,7 +145,6 @@ func GetQueue(ctx context.Context) (Queue, error) {
 	return q, nil
 }
 
-// queueSeverity ranks items for display order. Lower sorts first.
 func queueSeverity(i QueueItem) int {
 	switch {
 	case i.Status == "failed", i.TrackedState == "failed", i.TrackedStatus == "error":
@@ -175,11 +168,8 @@ func queueSeverity(i QueueItem) int {
 	}
 }
 
-// Built here rather than in the renderer so that
-// the overview sees them too.
-//
-// One warning per download rather than per row: a season pack that failed is
-// one problem, and repeating it once per episode would bury everything else.
+// Built here rather than in the renderer so that the overview sees them too.
+// One warning per download rather than per row, or a failed season pack would bury the rest.
 func queueWarnings(items []QueueItem) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -230,8 +220,6 @@ func queueWarnings(items []QueueItem) []string {
 	return out
 }
 
-// reason appends whatever Sonarr recorded, if anything. The status alone says
-// something is wrong; the message says what.
 func reason(i QueueItem) string {
 	switch {
 	case i.ErrorMessage != "":
@@ -243,9 +231,7 @@ func reason(i QueueItem) string {
 	}
 }
 
-// EpisodeCode is the S03E05 a person would say out loud. Season 0 is Sonarr's
-// specials, which is where a code with a zero in it is a real answer rather
-// than a missing value.
+// Season 0 is Sonarr's specials, not a missing value.
 func (i QueueItem) EpisodeCode() string {
 	if i.Series == "" || i.Episode == 0 {
 		return ""
@@ -253,9 +239,7 @@ func (i QueueItem) EpisodeCode() string {
 	return fmt.Sprintf("S%02dE%02d", i.Season, i.Episode)
 }
 
-// displayName prefers the episode, because that is what a person asked for. The
-// release name is the fallback for items the download client holds and Sonarr
-// cannot match.
+// The release name is the fallback for items Sonarr cannot match to a series.
 func (i QueueItem) displayName() string {
 	switch {
 	case i.Series != "" && i.EpisodeCode() != "":
@@ -273,13 +257,10 @@ func (i QueueItem) displayName() string {
 	}
 }
 
-// DisplayName is the queue item as a person would name it — used in the
-// confirmation a human reads before a removal.
 func (i QueueItem) DisplayName() string { return i.displayName() }
 
-// downloadName names the file rather than the episode, for a message that is
-// about the whole download: a season pack's rows differ only by episode, and
-// "The Expanse S03E05" would be an arbitrary one of fourteen.
+// For a message about the whole download: a season pack's rows differ only by episode, so any one
+// code would be arbitrary.
 func (i QueueItem) downloadName() string {
 	if i.Release != "" {
 		return i.Release
@@ -287,12 +268,8 @@ func (i QueueItem) downloadName() string {
 	return i.displayName()
 }
 
-// FindQueueItem resolves a queue id against the queue as it is right now.
-//
-// It is called before a removal and again after the user approves it, so the
-// fingerprint is computed from live state on both passes: a queue that changed
-// in between produces a different fingerprint and the removal is refused rather
-// than applied to whatever now holds that id.
+// FindQueueItem reads the live queue, before the question and again after the
+// approval, so an id that now belongs to another download is refused.
 func FindQueueItem(ctx context.Context, id int) (QueueItem, []QueueItem, error) {
 	q, err := GetQueue(ctx)
 	if err != nil {
@@ -416,8 +393,6 @@ func RemoveFromQueue(
 
 	return res, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type queueRecordJSON struct {
 	ID       int  `json:"id"`

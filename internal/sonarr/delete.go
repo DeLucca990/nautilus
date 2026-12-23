@@ -7,16 +7,8 @@ import (
 	"strconv"
 )
 
-// Removing a series is the only operation here that destroys something a person
-// cannot get back by asking Sonarr again. Everything else is recoverable: an add
-// can be undone by a removal, a search finds another release, a queue item comes
-// back on the next grab. Deleted episode files are gone.
-//
-// And the loss is of a different size than Radarr's. A movie is one file; a
-// series is every episode of every season, which for a long-running show is the
-// largest single thing on the disk. So the two flags are kept separate, the
-// count of files goes into the confirmation next to the size, and neither is
-// inferred from the other.
+// Deleted files are the one thing here Sonarr cannot bring back, and a series is every
+// episode of every season, so forgetting and erasing stay separate flags.
 
 type DeleteOptions struct {
 	SeriesID           int

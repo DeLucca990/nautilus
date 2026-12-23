@@ -104,9 +104,8 @@ func GetDiskStats(ctx context.Context, includeAll bool) (DiskStats, error) {
 		}
 	})
 
-	// Built here rather than in the renderer so that
-	// the overview sees them too, and after the sort so their order
-	// matches the table's.
+	// Built here rather than in the renderer so that the overview sees them too, and after the
+	// sort so their order matches the table's.
 	for _, fs := range stats.Filesystems {
 		if fs.Error != "" {
 			stats.Warnings = append(stats.Warnings,

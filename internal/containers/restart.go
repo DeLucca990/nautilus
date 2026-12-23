@@ -36,7 +36,6 @@ type RestartResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Restart stops and starts a container, then waits to confirm it came back.
 func Restart(ctx context.Context, name string, stopTimeout int) (RestartResult, error) {
 	res := RestartResult{Container: name}
 

@@ -8,15 +8,8 @@ import (
 	"strings"
 )
 
-// Changing an indexer goes through Prowlarr's bulk editor rather than a PUT of
-// the whole indexer. The PUT sends every setting back — credentials included —
-// and re-tests the indexer before saving, so a site that happens to be down
-// refuses the change; the bulk editor touches only the fields named, which is
-// exactly the operation being approved.
-//
-// What the change does downstream depends on each application's sync level,
-// and that is the part worth stating before it happens: Full Sync apps are
-// updated straight away, Add Only apps never hear about it.
+// Through the bulk editor rather than a PUT of the whole indexer, which would send the
+// credentials back and refuse the change while the site is down.
 
 type UpdateRequest struct {
 	Indexer    string
@@ -25,7 +18,6 @@ type UpdateRequest struct {
 	AppProfile string
 }
 
-// Change is one field of an indexer, before and after.
 type Change struct {
 	Field string `json:"field"`
 	From  string `json:"from"`
@@ -44,7 +36,6 @@ type UpdatePlan struct {
 	body map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p UpdatePlan) Summary() string {
 	parts := make([]string, 0, len(p.Changes))
 	for _, c := range p.Changes {
@@ -59,7 +50,6 @@ type UpdateResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanUpdate resolves an indexer change without making it.
 func PlanUpdate(ctx context.Context, req UpdateRequest) (UpdatePlan, error) {
 	if req.Enable == nil && req.Priority == nil && strings.TrimSpace(req.AppProfile) == "" {
 		return UpdatePlan{}, fmt.Errorf("nothing to change — pass 'enabled', 'priority' or " +
@@ -137,7 +127,6 @@ func PlanUpdate(ctx context.Context, req UpdateRequest) (UpdatePlan, error) {
 	return p, nil
 }
 
-// Update applies a planned change and reads the indexer back.
 func Update(ctx context.Context, p UpdatePlan) (UpdateResult, error) {
 	c, err := newClient()
 	if err != nil {

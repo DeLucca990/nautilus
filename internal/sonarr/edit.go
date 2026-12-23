@@ -8,10 +8,7 @@ import (
 	"strings"
 )
 
-// Editing a series goes through Sonarr's series editor — ids and only the
-// fields to change — so nothing else about the series is sent back. Episode
-// monitoring has its own endpoint, and is the finer switch the season monitor
-// cannot give: "only get the finale", "stop grabbing the recap episode".
+// Sonarr's series editor takes only the fields to change, so nothing else is sent back.
 
 type EditRequest struct {
 	SeriesID       int
@@ -22,7 +19,6 @@ type EditRequest struct {
 	RemoveTags     []string
 }
 
-// Change is one field, before and after.
 type Change struct {
 	Field string `json:"field"`
 	From  string `json:"from"`
@@ -38,7 +34,6 @@ type EditPlan struct {
 	bodies []map[string]any
 }
 
-// Summary is the changes as one line, for the fingerprint and the log.
 func (p EditPlan) Summary() string { return summarize(p.Changes) }
 
 func summarize(changes []Change) string {
@@ -55,7 +50,6 @@ type EditResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// PlanEdit resolves a series edit without making it.
 func PlanEdit(ctx context.Context, req EditRequest) (EditPlan, error) {
 	if req.Monitored == nil && req.QualityProfile == "" && req.SeriesType == "" &&
 		len(req.AddTags) == 0 && len(req.RemoveTags) == 0 {
@@ -167,7 +161,6 @@ func PlanEdit(ctx context.Context, req EditRequest) (EditPlan, error) {
 	return p, nil
 }
 
-// Edit applies a planned edit and reads the series back.
 func Edit(ctx context.Context, p EditPlan) (EditResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -185,8 +178,6 @@ func Edit(ctx context.Context, p EditPlan) (EditResult, error) {
 	return res, nil
 }
 
-// --- episode monitoring --------------------------------------------------------
-
 type EpisodeMonitorPlan struct {
 	Series    string    `json:"series"`
 	Episodes  []Episode `json:"episodes" jsonschema:"the episodes whose flag changes"`
@@ -196,12 +187,10 @@ type EpisodeMonitorPlan struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Codes is the episodes as one line, for the fingerprint and the log.
 func (p EpisodeMonitorPlan) Codes() string { return JoinEpisodeCodes(p.Episodes, 50) }
 
-// PlanEpisodeMonitor resolves an episode monitor change without making it.
-// The episodes must all belong to one series: a change spanning shows is a
-// mistake more often than an intention.
+// The episodes must all belong to one series: a change spanning shows is a mistake more
+// often than an intention.
 func PlanEpisodeMonitor(ctx context.Context, episodeIDs []int, monitored bool) (EpisodeMonitorPlan, error) {
 	if len(episodeIDs) == 0 {
 		return EpisodeMonitorPlan{}, fmt.Errorf("'episode_ids' is required — sonarr_missing_episodes " +
@@ -248,7 +237,6 @@ func PlanEpisodeMonitor(ctx context.Context, episodeIDs []int, monitored bool) (
 	return p, nil
 }
 
-// SetEpisodesMonitored applies a planned episode monitor change.
 func SetEpisodesMonitored(ctx context.Context, p EpisodeMonitorPlan) (EpisodeMonitorPlan, error) {
 	c, err := newClient()
 	if err != nil {
@@ -260,8 +248,6 @@ func SetEpisodesMonitored(ctx context.Context, p EpisodeMonitorPlan) (EpisodeMon
 	}
 	return p, c.put(ctx, "/episode/monitor", map[string]any{"episodeIds": ids, "monitored": p.Monitored}, nil)
 }
-
-// --- tags --------------------------------------------------------------------
 
 type tagJSON struct {
 	ID    int    `json:"id"`

@@ -10,16 +10,9 @@ import (
 	"strings"
 )
 
-// Adding a movie is split in two on purpose: Plan resolves everything and
-// changes nothing, Add performs the one request that does.
-//
-// The split exists for the confirmation round trip. The handler plans on the
-// first pass to build the message a human reads, and plans again on the retry
-// to recompute the fingerprint. Both passes see the same resolved plan — the
-// profile, the folder, the title — so what runs is what was shown, and a
-// resolution that shifted in between (a profile renamed, the movie added by
-// someone else) changes the fingerprint and stops the add rather than
-// completing it against different values.
+// Plan resolves everything and changes nothing; Add performs the one request that
+// does. The plan is made again after the approval, so a resolution that shifted
+// meanwhile changes the fingerprint and stops the add.
 
 var minimumAvailabilityValues = []string{"tba", "announced", "inCinemas", "released"}
 
@@ -75,7 +68,6 @@ func Lookup(ctx context.Context, term string, limit int) ([]LookupResult, error)
 	return out, nil
 }
 
-// AddRequest is what the caller asked for, before anything is resolved.
 type AddRequest struct {
 	TmdbID int
 
@@ -87,8 +79,6 @@ type AddRequest struct {
 	MinimumAvailability string
 }
 
-// AddPlan is the resolved request: exactly what would be sent, in the words a
-// human reads before approving it.
 type AddPlan struct {
 	TmdbID int    `json:"tmdb_id"`
 	Title  string `json:"title"`
@@ -111,14 +101,8 @@ type AddPlan struct {
 	body map[string]any
 }
 
-// Fingerprint is the plan reduced to the values that decide what happens, in a
-// fixed order. Two plans that would produce different libraries produce
-// different fingerprints.
-//
-// PosterURL is deliberately absent. It changes nothing about what gets added,
-// and the metadata provider rotates those paths — including it would turn an
-// unrelated image change between the confirmation and the retry into a refused
-// approval, which trains people to re-approve without reading.
+// PosterURL is deliberately absent: it changes nothing about what gets added, and
+// the provider rotates those paths, which would refuse approvals for no reason.
 func (p AddPlan) Fingerprint() []string {
 	return []string{
 		strconv.Itoa(p.TmdbID),
@@ -132,8 +116,7 @@ func (p AddPlan) Fingerprint() []string {
 	}
 }
 
-// Plan resolves an add request against the live Radarr and changes nothing. It
-// fails on anything ambiguous rather than picking for the user.
+// It fails on anything ambiguous rather than picking for the user.
 func Plan(ctx context.Context, req AddRequest) (AddPlan, error) {
 	if req.TmdbID <= 0 {
 		return AddPlan{}, fmt.Errorf(
@@ -247,8 +230,7 @@ type AddResult struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Add performs the one request that changes something. It takes a plan rather
-// than a request, so it cannot resolve anything the user was not shown.
+// It takes a plan, so it cannot resolve anything the user was not shown.
 func Add(ctx context.Context, plan AddPlan) (AddResult, error) {
 	c, err := newClient()
 	if err != nil {
@@ -289,8 +271,6 @@ func Add(ctx context.Context, plan AddPlan) (AddResult, error) {
 	return res, nil
 }
 
-// --- resolution -----------------------------------------------------------
-
 type QualityProfile struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -303,8 +283,6 @@ type RootFolder struct {
 	FreeSpace  int64  `json:"freeSpace"`
 }
 
-// GetQualityProfiles and GetRootFolders exist so a failed resolution can be
-// answered with the actual choices rather than "not found".
 func GetQualityProfiles(ctx context.Context) ([]QualityProfile, error) {
 	c, err := newClient()
 	if err != nil {
@@ -432,8 +410,6 @@ func joinFolders(fs []RootFolder) string {
 	}
 	return strings.Join(paths, ", ")
 }
-
-// --- wire types -----------------------------------------------------------
 
 type lookupJSON struct {
 	ID       int    `json:"id"`

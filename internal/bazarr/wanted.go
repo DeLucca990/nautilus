@@ -8,12 +8,8 @@ import (
 	"sync"
 )
 
-// Bazarr's Wanted list: what the language profiles ask for and is not on disk.
-//
-// It is only as complete as the profiles are. A movie with no profile wants
-// nothing, so it is never here however bare it is — which is why the counts
-// below come with a reminder of that rather than reading as "everything else
-// is fine".
+// Only as complete as the profiles are: a movie with no profile wants nothing, so it is
+// never here.
 
 type WantedMovie struct {
 	RadarrID int                `json:"radarr_id"`
@@ -47,14 +43,12 @@ type Wanted struct {
 const wantedNote = "this list only covers what a language profile asks for — a movie or " +
 	"series with no profile wants nothing and never appears here, however few subtitles it has"
 
-// WantedKinds selects which half of the list to read.
 const (
 	WantedAll      = "all"
 	WantedMovies   = "movies"
 	WantedEpisodes = "episodes"
 )
 
-// GetWanted reads the Wanted list, most recently added first.
 func GetWanted(ctx context.Context, kind string, limit int) (Wanted, error) {
 	c, err := newClient()
 	if err != nil {
@@ -144,8 +138,6 @@ func GetWanted(ctx context.Context, kind string, limit int) (Wanted, error) {
 	}
 	return w, nil
 }
-
-// --- wire types -----------------------------------------------------------
 
 type wantedPage[T any] struct {
 	Data  []T `json:"data"`

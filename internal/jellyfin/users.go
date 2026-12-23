@@ -8,18 +8,10 @@ import (
 	"sync"
 )
 
-// Users are where two of the most common "it plays wrong" questions end:
-// "why does it always start with the wrong subtitles" is a per-user playback
-// preference, and "why does it buffer for her and not for me" is often a
-// per-user policy — a remote bitrate cap, or video transcoding switched off so
-// every file her TV cannot play simply fails.
-//
-// Both are whole objects in Jellyfin's API: the preferences and the policy are
-// each replaced wholesale on every write. So every change here reads the user's
-// current object, changes the named fields and sends the rest back untouched —
-// the operation approved is the operation performed, and nothing else moves.
+// Jellyfin replaces the preferences and the policy whole on every write, so each change
+// reads the current object, changes the named fields and sends the rest back
+// untouched.
 
-// Subtitle modes, as Jellyfin names them.
 var subtitleModes = map[string]string{
 	"default":    "Default",
 	"always":     "Always",
@@ -30,8 +22,6 @@ var subtitleModes = map[string]string{
 	"smart":      "Smart",
 }
 
-// SubtitleModeMeaning says what a mode does, in the words Jellyfin's own
-// settings page uses.
 func SubtitleModeMeaning(mode string) string {
 	switch mode {
 	case "Default":
@@ -78,8 +68,6 @@ type Users struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// GetUsers lists every user with their playback preferences and access.
-// Administrator-only.
 func GetUsers(ctx context.Context) (Users, error) {
 	c, err := newClient()
 	if err != nil {
@@ -129,7 +117,6 @@ func GetUsers(ctx context.Context) (Users, error) {
 	return out, nil
 }
 
-// resolveUser finds a user by name or id.
 func (c *client) resolveUser(ctx context.Context, input string) (userJSON, map[string]any, error) {
 	want := strings.TrimSpace(input)
 	if want == "" {
@@ -165,9 +152,6 @@ func (c *client) resolveUser(ctx context.Context, input string) (userJSON, map[s
 	return *hit, raw, nil
 }
 
-// --- libraries ------------------------------------------------------------------
-
-// Library is one of Jellyfin's libraries ("virtual folders").
 type Library struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
@@ -176,7 +160,6 @@ type Library struct {
 	Refreshing bool     `json:"refreshing,omitempty" jsonschema:"a scan of this library is running right now"`
 }
 
-// GetLibraries lists the libraries. Administrator-only.
 func GetLibraries(ctx context.Context) ([]Library, error) {
 	c, err := newClient()
 	if err != nil {
@@ -230,8 +213,6 @@ func sameGUID(a, b string) bool {
 	return a != "" && norm(a) == norm(b)
 }
 
-// --- languages -----------------------------------------------------------------
-
 // resolveCulture turns what someone typed into the three-letter code Jellyfin
 // stores a language preference as, checked against the server's own list.
 //
@@ -273,8 +254,6 @@ func (c *client) resolveCulture(ctx context.Context, input string) (code, name s
 	return "", "", fmt.Errorf("jellyfin knows no language %q — use a code such as 'eng' or "+
 		"'por', a two-letter code such as 'en', or the language's English name", input)
 }
-
-// --- wire types -----------------------------------------------------------
 
 type userJSON struct {
 	ID               string `json:"Id"`

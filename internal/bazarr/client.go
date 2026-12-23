@@ -36,22 +36,14 @@ const (
 	providerTimeout = 3 * time.Minute
 )
 
-// ErrNotConfigured means the environment names no Bazarr. Distinct from a
-// Bazarr that is configured and unreachable, which says so explicitly.
 var ErrNotConfigured = errors.New("bazarr is not configured on this server")
 
-// ErrUnreachable means the host answered nothing at all — down, wrong port, or
-// a firewall in between.
 var ErrUnreachable = errors.New("bazarr is not reachable")
 
-// Configured reports whether both variables are set. The tools are registered
-// on this alone: a Bazarr that is configured but down should produce a tool
-// call that fails with a reason, not a server that silently has no tools.
 func Configured() bool {
 	return os.Getenv(BaseURLEnv) != "" && os.Getenv(APIKeyEnv) != ""
 }
 
-// ReadOnly reports whether the operator asked for monitoring without actions.
 func ReadOnly() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(ReadOnlyEnv))) {
 	case "1", "true", "yes":
@@ -60,13 +52,10 @@ func ReadOnly() bool {
 	return false
 }
 
-// BaseURL is the normalized address, for the log line and the tool
-// descriptions. It carries no credential, so it is safe to print.
 func BaseURL() (string, error) { return normalizeBaseURL(os.Getenv(BaseURLEnv)) }
 
-// normalizeBaseURL applies the same rule as the *arr modules: a bare http host
-// means a Bazarr reached directly, so its own 6767 is filled in. A URL that
-// names a port, carries a path or uses https is left exactly as written.
+// A bare http host gets the service's own port, 6767. A URL that names a port, carries
+// a path or uses https is left exactly as written.
 func normalizeBaseURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -191,9 +180,8 @@ func (c *client) do(
 	return nil
 }
 
-// apiError turns a failure into something an operator can act on. Bazarr's
-// own refusals are a sentence — "Movie file not found. Path mapping issue?" —
-// sent as a JSON string, and that sentence is the whole answer.
+// Bazarr's own refusals are a sentence sent as a JSON string ("Movie file not
+// found. Path mapping issue?"), and that sentence is the whole answer.
 func (c *client) apiError(resp *http.Response, method, path string) error {
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
 
@@ -242,8 +230,6 @@ func snippet(raw []byte) string {
 	}
 	return ": " + s
 }
-
-// --- shared decoding helpers ---------------------------------------------
 
 // Bazarr's start time is a Python time.time() — seconds since the epoch, as a
 // float — where the *arrs send RFC3339.

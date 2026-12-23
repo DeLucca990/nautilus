@@ -10,17 +10,9 @@ import (
 	"strings"
 )
 
-// The library view answers "is it there, and if not, how much of it is
-// missing?".
-//
-// This is where Sonarr differs from Radarr in kind rather than in vocabulary. A
-// movie is one file and is either there or not; a series is a hundred files and
-// is almost never either. "The Expanse: monitored" says nothing — the question
-// is always how many episodes are on disk out of how many Sonarr owes you, and
-// that is what this file computes.
+// A series is almost never simply there or not, so what matters is how many episodes are on disk
+// out of how many are owed.
 
-// Default and ceiling for how many series come back. A homelab library runs to
-// hundreds of shows, and a full dump would bury the answer.
 const (
 	defaultSeriesLimit = 25
 	maxSeriesLimit     = 200
@@ -93,9 +85,7 @@ type Library struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// SeriesFilter narrows what comes back. The counts in Library always describe
-// the whole library, whatever the filter is: "3 of your 118 shows match" is two
-// facts and both matter.
+// The counts in Library always describe the whole library, whatever the filter is.
 type SeriesFilter struct {
 	Term          string
 	OnlyMissing   bool
@@ -103,7 +93,6 @@ type SeriesFilter struct {
 	Limit         int
 }
 
-// GetLibrary reports the series Sonarr knows about and how complete each is.
 func GetLibrary(ctx context.Context, f SeriesFilter) (Library, error) {
 	c, err := newClient()
 	if err != nil {
@@ -248,19 +237,9 @@ func libraryWarnings(lib Library, f SeriesFilter) []string {
 	return out
 }
 
-// GetSeries resolves one series so an operation names the show it is about
-// rather than a number — in the confirmation and in the result.
-//
-// It takes Sonarr's own id, and falls back to reading the number as a TVDB id.
-// The fallback is not politeness: a series carries both, they are both plain
-// integers, and nothing about the value says which space it belongs to, so the
-// wrong one gets passed and the endpoint answers 404. Telling the caller off
-// leaves a correct request unfulfilled over a naming detail.
-//
-// Which one matched is visible to the caller without another return value:
-// series.ID differs from what was asked for exactly when the fallback resolved
-// it. The confirmation says so, because on a destructive operation the show is
-// what the human should be checking, not the id.
+// GetSeries takes Sonarr's own id and falls back to reading the number as a TVDB id:
+// both are plain integers, so the wrong one gets passed. The returned ID differs
+// from the one asked for exactly when the fallback resolved it.
 func GetSeries(ctx context.Context, seriesID int) (Series, error) {
 	if seriesID <= 0 {
 		return Series{}, fmt.Errorf("a series_id is required — sonarr_library_status lists them")
@@ -281,20 +260,13 @@ func GetSeries(ctx context.Context, seriesID int) (Series, error) {
 	return s, nil
 }
 
-// getSeriesRecord is the raw resolution, kept separate because the add path
-// needs the record itself rather than the reduced view.
 func getSeriesRecord(ctx context.Context, c *client, seriesID int) (seriesJSON, error) {
 	_, record, err := getSeriesRaw(ctx, c, seriesID)
 	return record, err
 }
 
-// getSeriesRaw is the same resolution, keeping the bytes as well as the reduced
-// view. Sonarr's PUT /series takes a whole series resource back, and a resource
-// this code rebuilt from its own struct would silently drop every field the
-// struct does not model — so what came off the wire is what goes back on it.
-//
-// Decoding the same bytes twice, rather than returning one and re-fetching for
-// the other, is what keeps the two views describing the same instant.
+// The bytes are kept because PUT /series takes the whole resource back, and one rebuilt from our
+// struct would drop every field it does not model.
 func getSeriesRaw(ctx context.Context, c *client, seriesID int) (json.RawMessage, seriesJSON, error) {
 	decode := func(raw json.RawMessage) (json.RawMessage, seriesJSON, error) {
 		var record seriesJSON
@@ -324,8 +296,6 @@ func getSeriesRaw(ctx context.Context, c *client, seriesID int) (json.RawMessage
 			"sonarr_library_status lists what is there, with both numbers",
 		seriesID, seriesID)
 }
-
-// --- wire types -----------------------------------------------------------
 
 type seriesStatisticsJSON struct {
 	SeasonCount       int     `json:"seasonCount"`
