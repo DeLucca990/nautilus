@@ -1,27 +1,19 @@
-INSPECTOR := @modelcontextprotocol/inspector@latest
-
 # The service families' writes, switched off for `make dev` unless WRITE=1.
 READONLY_ENV := NAUTILUS_RADARR_READONLY=1 NAUTILUS_SONARR_READONLY=1 \
 	NAUTILUS_PROWLARR_READONLY=1 NAUTILUS_BAZARR_READONLY=1 \
 	NAUTILUS_JELLYFIN_READONLY=1
 
-.PHONY: build test deploy deploy-bot dev inspect inspect-open up down logs-mcp logs-bot
+.PHONY: build test dev up down logs
 
 build:
-	go build -o bin/nautilus-server ./cmd/nautilus-server
 	go build -o bin/nautilus-bot ./cmd/nautilus-bot
 
 test:
 	go test ./...
 
+# Needs a bot token of its own: two processes polling one token fail with 409 Conflict.
 dev: build
-	NAUTILUS_ALLOW_CONTAINER_NAMES= $(if $(WRITE),,$(READONLY_ENV)) ./bin/nautilus-server
-
-inspect:
-	MCP_AUTO_OPEN_ENABLED=false npx $(INSPECTOR)
-
-inspect-open:
-	npx $(INSPECTOR)
+	NAUTILUS_ALLOW_CONTAINER_NAMES= $(if $(WRITE),,$(READONLY_ENV)) ./bin/nautilus-bot
 
 up:
 	mkdir -p data
@@ -30,8 +22,5 @@ up:
 down:
 	docker compose down
 
-logs-mcp:
-	docker compose logs -f nautilus-mcp
-
-logs-bot:
+logs:
 	docker compose logs -f nautilus-bot

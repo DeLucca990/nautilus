@@ -12,11 +12,15 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+
+	"github.com/DeLucca990/nautilus/internal/digest"
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 type Bot struct {
 	cfg       Config
-	mcp       *MCP
+	tools     *tools.Set
+	digest    func(ctx context.Context, hours int) digest.Digest
 	agent     *Agent // nil when natural language is off
 	approvals *Approvals
 	tg        *bot.Bot
@@ -35,10 +39,10 @@ func New(cfg Config) (*Bot, error) {
 		}
 	}
 
-	b := &Bot{cfg: cfg, approvals: NewApprovals(cfg.ApprovalTimeout)}
-	b.mcp = NewMCP(cfg.MCPURL, cfg.MCPToken, b.approvals.Elicit)
+	b := &Bot{cfg: cfg, approvals: NewApprovals(cfg.ApprovalTimeout), digest: digest.Get}
+	b.tools = tools.New(b.approvals.Ask)
 	if cfg.LLM {
-		b.agent = NewAgent(cfg, b.mcp)
+		b.agent = NewAgent(cfg, b.tools)
 		b.headliner = newHeadliner(cfg.DigestModel)
 	}
 
@@ -70,8 +74,6 @@ func New(cfg Config) (*Bot, error) {
 }
 
 func (b *Bot) Run(ctx context.Context) {
-	defer b.mcp.Close()
-
 	var cmds []models.BotCommand
 	for _, c := range append(toolCommands, otherCommands...) {
 		cmds = append(cmds, models.BotCommand{Command: c.name, Description: c.description})
@@ -84,8 +86,8 @@ func (b *Bot) Run(ctx context.Context) {
 	if b.agent != nil {
 		mode = "commands and natural language with " + b.cfg.Model + ", effort " + b.cfg.Effort
 	}
-	log.Printf("telegram bot running for %d user(s), %d of them admin, MCP at %s: %s",
-		len(b.cfg.AllowedUsers), len(b.cfg.AdminUsers), b.cfg.MCPURL, mode)
+	log.Printf("telegram bot running for %d user(s), %d of them admin, with %d tools: %s",
+		len(b.cfg.AllowedUsers), len(b.cfg.AdminUsers), len(b.tools.Tools()), mode)
 	if len(b.cfg.AdminUsers) == 0 {
 		log.Printf("%s is not set: removals, restarts and configuration changes are refused for everyone", AdminUsersEnv)
 	}
@@ -211,11 +213,7 @@ func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName str
 	r := requesterOf(ctx)
 	ran := 0
 	for _, name := range cmd.tools {
-		tool, err := b.mcp.Tool(ctx, name)
-		if err != nil {
-			b.sendError(ctx, chatID, err)
-			return
-		}
+		tool := b.tools.Tool(name)
 		if tool == nil {
 			continue
 		}
@@ -228,20 +226,17 @@ func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName str
 		}
 
 		log.Printf("%s → %s", who(r), name)
-		text, isError, err := b.mcp.Call(ctx, name, nil)
+		text, err := b.tools.Call(ctx, name, nil)
 		if err != nil {
-			b.sendError(ctx, chatID, err)
-			continue
-		}
-		if isError {
-			text = "⚠️ " + text
+			log.Printf("chat %d: %v", chatID, err)
+			text = "⚠️ " + err.Error()
 		}
 		b.sendOutput(ctx, chatID, name, text)
 	}
 
 	if ran == 0 {
-		b.sendHTML(ctx, chatID, "O servidor não tem "+escape(strings.Join(cmd.tools, " nem "))+
-			" registrado — o serviço não está configurado no ambiente dele.")
+		b.sendHTML(ctx, chatID, "Não tenho "+escape(strings.Join(cmd.tools, " nem "))+
+			": o serviço não está configurado no .env.")
 	}
 }
 
@@ -321,11 +316,6 @@ func (b *Bot) sendReply(ctx context.Context, chatID int64, text string) {
 			b.send(ctx, chatID, plainText(parseHTML(c)), "")
 		}
 	}
-}
-
-func (b *Bot) sendError(ctx context.Context, chatID int64, err error) {
-	log.Printf("chat %d: %v", chatID, err)
-	b.sendHTML(ctx, chatID, "⚠️ "+escape(err.Error()))
 }
 
 func (b *Bot) sendHTML(ctx context.Context, chatID int64, text string) {

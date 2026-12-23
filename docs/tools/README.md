@@ -1,6 +1,6 @@
 # Tools
 
-The reference for every tool this server exposes, one page per family. For *why*
+The reference for every tool the bot has, one page per family. For *why*
 they are built the way they are, see [`docs/modules/`](../modules/) and
 [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md); this directory is the specification.
 
@@ -16,19 +16,19 @@ they are built the way they are, see [`docs/modules/`](../modules/) and
 | Bazarr | 10 — 4 read-only, 6 writes | [BAZARR.md](BAZARR.md) |
 | Prowlarr | 10 — 6 read-only, 4 writes | [PROWLARR.md](PROWLARR.md) |
 
-**76 tools in total, but never all at once.** A default install registers
-**9**: the overview, the digest, the five system tools and the two read-only Docker ones.
+**77 tools in total, but never all at once.** A default install registers
+**10**: the overview, the digest, the five system tools, the two read-only Docker ones and
+`nautilus_resource_read`, which reads the [reference documents](RESOURCES.md).
 The rest appear only when the environment says so — the Docker actions need an
 allowlist, and the Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr families each need a URL and an
-API key. A tool that is not registered does not appear in `tools/list`, so it
+API key. A tool that is not registered is not in the list Claude gets, so it
 cannot be called by mistake.
 
-Tools are not the only thing a client sees. Two more surfaces are documented
-next to this one:
+Two more things Claude is given are documented next to this one:
 
 | | |
 | --- | --- |
-| [PROMPTS.md](PROMPTS.md) | the procedures — which tool to call in which order, and the traps at each step |
+| [PROCEDURES.md](PROCEDURES.md) | the procedures — which tool to call in which order, and the traps at each step |
 | [RESOURCES.md](RESOURCES.md) | the reference data — the values the add tools accept, and what this install has registered |
 
 ---
@@ -141,31 +141,21 @@ writable filesystems:
   normal case. Releases in cinemas are left out: nobody can download those.
 - **A reboot is one line.** Containers that came up with the host are not
   listed one by one.
-- **Totals, for the caller to compare.** The JSON's `totals` — disk use per
+- **Totals, for the caller to compare.** The struct's `Totals` — disk use per
   writable filesystem, subtitles wanted, failing indexers, container restart
-  counts — are the numbers worth comparing with yesterday's. The server keeps
-  no state: whoever wants a day-on-day comparison keeps yesterday's totals,
-  which is what the [Telegram bot](../modules/telegram.md#the-daily-digest) does.
+  counts — are the numbers worth comparing with yesterday's. The tool keeps
+  no state: the [scheduled digest](../modules/telegram.md#the-daily-digest) is what
+  keeps yesterday's totals and compares.
 - **Partial, and says so.** History is read 200 events per service and
-  Jellyfin's log 200 entries; a window busier than that is reported under
-  `truncated`, and a part that could not be read under `errors`, without
-  withholding the rest.
+  Jellyfin's log 200 entries; a window busier than that is reported as
+  incomplete, and so is a part that could not be read, without withholding the
+  rest.
 
 ## What every tool has in common
 
-**Two channels, one set of facts.** Every result carries both a compact text
-rendering (`content`) and structured JSON (`structuredContent`). Clients differ
-in which they show — some display the text, some drop it entirely when the JSON
-is present — so neither channel is allowed to carry a fact the other lacks. In
-particular, warnings are computed in the collector, never in the renderer.
-
-**Sizes are plain byte counts.** Every `*_bytes` field in the JSON is an
-integer. Human-readable units (`4.2Gi`, `916G`) are rendered once, in the text,
-rather than duplicated per value.
-
-**Durations are seconds.** Fields ending `_seconds`, `_seconds_ago` and
-`time_left_seconds` are integers, and the text renders them compactly (`14m`,
-`92d1h`).
+**The text is the whole answer.** What a tool returns is the compact text shown
+here, and it is all that Claude or a command gets. Sizes are human-readable
+(`4.2Gi`, `916G`) and durations compact (`14m`, `92d1h`).
 
 **Truncation is always reported.** Command output, container logs and library
 listings are capped. What was cut is stated in the result, because silent
@@ -176,9 +166,9 @@ containers, the download queue, the movie library, the series library — is
 sorted by severity rather than by name, so the reason someone is looking is at
 the top.
 
-**Writes ask first.** Thirty-four of the thirty-five tools that change something never
-act on the first call. They describe the operation, wait for a human decision, and bind the
-approval to the exact operation with a fingerprint. See
+**Writes ask first.** Thirty-four of the thirty-five tools that change something stop before
+acting: they describe the operation, wait for a human decision, and bind the approval to the
+exact operation with a fingerprint. See
 [docs/ARCHITECTURE.md §3](../ARCHITECTURE.md#3-waiting-for-a-user-response).
 The one that does not is `bazarr_library_sync`: it only runs now the copy of Radarr's or
 Sonarr's library that Bazarr makes on its own schedule, so there is nothing for a human to

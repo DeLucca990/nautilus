@@ -60,8 +60,8 @@ broken is read before whatever is fine. Cleanly-exited containers — the residu
 of one-shot runs a homelab accumulates — are hidden unless asked for, because a
 listing three quarters full of expected noise is a listing nobody reads.
 
-Warnings are built in `buildWarnings`, in the collector, so both result channels
-carry them.
+Warnings are built in `buildWarnings`, in the collector, so the overview carries
+them too.
 
 ---
 
@@ -75,9 +75,9 @@ Between the model and a container that can be changed:
 Empty means the action tools are **never registered**, and a model cannot call a
 tool that does not exist.
 
-This is the only layer that **cannot be bypassed by a confused client, a client
-that auto-approves everything, or a model under prompt injection.** The other two
-depend on something outside this server behaving; this one does not.
+This is the only layer that **holds whatever anyone approves** — a hurried tap on
+*Aprovar*, or a model under prompt injection asking for something plausible. The
+other two depend on a person reading; this one does not.
 
 One list covers every action, deliberately. A shell inside a container already
 carries the power to take that container down, so "may run commands in X" and
@@ -97,8 +97,8 @@ request and very different outcomes.
 
 ### 3. The fingerprint
 
-The server's shared `fingerprint` over the tool name, the container and — for
-exec — the argv, checked on the retry. See
+The shared `fingerprint` over the tool name, the container and — for
+exec — the argv, checked again after the approval. See
 [ARCHITECTURE §4.2](../ARCHITECTURE.md#42-the-fingerprint) for what it proves.
 The tool name is what keeps a restart of `radarr` and an exec of the literal
 command `restart` in `radarr` apart: before both tools used the shared helper,

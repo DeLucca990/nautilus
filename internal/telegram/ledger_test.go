@@ -186,7 +186,7 @@ func TestAskRefusedOnceTheBudgetIsSpent(t *testing.T) {
 
 func TestDigestHeadlineRespectsTheBudget(t *testing.T) {
 	claude := newFakeClaude(t, message("end_turn", `[{"type":"text","text":"Dia tranquilo."}]`))
-	b, api := newDigestBot(t, newDigestServer(t, fullDigest()), claude)
+	b, api := newDigestBot(t, fullDigest(), claude)
 	b.ledger = &Ledger{}
 
 	b.sendDigest(context.Background(), []int64{42}, false)
@@ -205,7 +205,7 @@ func TestDigestHeadlineRespectsTheBudget(t *testing.T) {
 }
 
 func TestConfigBudgetAndLedger(t *testing.T) {
-	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42", MCPURLEnv: "http://x/mcp", mcpTokenEnv: "t",
+	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42",
 		"STATE_DIRECTORY": "/var/lib/nautilus-bot"}
 
 	setEnv(t, base)

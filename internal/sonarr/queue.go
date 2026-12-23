@@ -175,8 +175,8 @@ func queueSeverity(i QueueItem) int {
 	}
 }
 
-// Built here rather than in the renderer so a client reading only
-// structuredContent sees them too.
+// Built here rather than in the renderer so that
+// the overview sees them too.
 //
 // One warning per download rather than per row: a season pack that failed is
 // one problem, and repeating it once per episode would bury everything else.

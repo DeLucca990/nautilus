@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,17 +12,12 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/go-telegram/bot"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	// Test-only: the bot itself reaches the digest over MCP and imports
-	// nothing from the server. This holds its mirror to the server's JSON.
 	"github.com/DeLucca990/nautilus/internal/digest"
 )
 
 func ptr[T any](v T) *T { return &v }
 
-// fullDigest sets every field, so a tag the bot spells differently from the
-// server shows up as a key one side has and the other does not.
 func fullDigest() digest.Digest {
 	return digest.Digest{
 		Hours:              24,
@@ -60,71 +53,6 @@ func fullDigest() digest.Digest {
 	}
 }
 
-func TestDigestMirrorMatchesServer(t *testing.T) {
-	raw, _ := json.Marshal(fullDigest())
-	var server map[string]any
-	json.Unmarshal(raw, &server)
-
-	var mirror serverDigest
-	if err := json.Unmarshal(raw, &mirror); err != nil {
-		t.Fatal(err)
-	}
-	back, _ := json.Marshal(mirror)
-	var bot map[string]any
-	json.Unmarshal(back, &bot)
-
-	// The server leaves empty fields out, so a field one item lacks has to
-	// be sent by another: what matters is that every field the bot reads is
-	// one the server sends somewhere, and that the values it sends arrive.
-	sent := map[string]bool{}
-	var collect func(path string, v any)
-	collect = func(path string, v any) {
-		sent[path] = true
-		switch v := v.(type) {
-		case map[string]any:
-			for k, e := range v {
-				collect(path+"."+k, e)
-			}
-		case []any:
-			for _, e := range v {
-				collect(path+"[]", e)
-			}
-		}
-	}
-	collect("digest", server)
-
-	var check func(path, shape string, bot, server any)
-	check = func(path, shape string, bot, server any) {
-		switch b := bot.(type) {
-		case map[string]any:
-			s, _ := server.(map[string]any)
-			for k, v := range b {
-				if !sent[shape+"."+k] {
-					t.Errorf("%s.%s: the bot reads a field the server never sends", path, k)
-					continue
-				}
-				if sv, ok := s[k]; ok {
-					check(path+"."+k, shape+"."+k, v, sv)
-				}
-			}
-		case []any:
-			s, _ := server.([]any)
-			if len(s) != len(b) {
-				t.Errorf("%s: %d items read, %d sent", path, len(b), len(s))
-				return
-			}
-			for i := range b {
-				check(fmt.Sprintf("%s[%d]", path, i), shape+"[]", b[i], s[i])
-			}
-		default:
-			if fmt.Sprint(bot) != fmt.Sprint(server) {
-				t.Errorf("%s: read %v, sent %v", path, bot, server)
-			}
-		}
-	}
-	check("digest", "digest", bot, server)
-}
-
 func TestUntilDigest(t *testing.T) {
 	at := DailyAt{Hour: 17}
 	day := func(d, h, m int) time.Time { return time.Date(2026, 10, d, h, m, 0, 0, time.Local) }
@@ -157,7 +85,7 @@ func TestDigestStateKeepsAMonthAndComparesWithYesterday(t *testing.T) {
 	start := time.Date(2026, 9, 1, 17, 0, 0, 0, time.Local)
 	var s digestState
 	for i := range 40 {
-		s.record(start.AddDate(0, 0, i), digestTotals{FailingIndexers: ptr(i)})
+		s.record(start.AddDate(0, 0, i), digest.Totals{FailingIndexers: ptr(i)})
 	}
 	if err := s.save(path); err != nil {
 		t.Fatal(err)
@@ -186,10 +114,10 @@ func TestDigestStateKeepsAMonthAndComparesWithYesterday(t *testing.T) {
 func TestDaysToFull(t *testing.T) {
 	now := time.Date(2026, 10, 17, 17, 0, 0, 0, time.Local)
 	const G = 1 << 30
-	disk := digestDisk{Mountpoint: "/srv/media", UsedBytes: 900 * G, TotalBytes: 1000 * G}
+	disk := digest.Disk{Mountpoint: "/srv/media", UsedBytes: 900 * G, TotalBytes: 1000 * G}
 	state := digestState{Snapshots: []digestSnapshot{
-		{At: now.AddDate(0, 0, -30), Totals: digestTotals{Disks: []digestDisk{{Mountpoint: "/srv/media", UsedBytes: 100 * G}}}},
-		{At: now.AddDate(0, 0, -5), Totals: digestTotals{Disks: []digestDisk{{Mountpoint: "/srv/media", UsedBytes: 850 * G}}}},
+		{At: now.AddDate(0, 0, -30), Totals: digest.Totals{Disks: []digest.Disk{{Mountpoint: "/srv/media", UsedBytes: 100 * G}}}},
+		{At: now.AddDate(0, 0, -5), Totals: digest.Totals{Disks: []digest.Disk{{Mountpoint: "/srv/media", UsedBytes: 850 * G}}}},
 	}}
 
 	// 50G in 5 days is 10G a day, and 100G are left.
@@ -198,28 +126,18 @@ func TestDaysToFull(t *testing.T) {
 	}
 
 	recent := digestState{Snapshots: []digestSnapshot{
-		{At: now.Add(-3 * time.Hour), Totals: digestTotals{Disks: []digestDisk{{Mountpoint: "/srv/media", UsedBytes: 800 * G}}}},
+		{At: now.Add(-3 * time.Hour), Totals: digest.Totals{Disks: []digest.Disk{{Mountpoint: "/srv/media", UsedBytes: 800 * G}}}},
 	}}
 	if _, ok := daysToFull(disk, recent, now); ok {
 		t.Error("a trend drawn from three hours of data")
 	}
 
 	slow := digestState{Snapshots: []digestSnapshot{
-		{At: now.AddDate(0, 0, -7), Totals: digestTotals{Disks: []digestDisk{{Mountpoint: "/srv/media", UsedBytes: 899 * G}}}},
+		{At: now.AddDate(0, 0, -7), Totals: digest.Totals{Disks: []digest.Disk{{Mountpoint: "/srv/media", UsedBytes: 899 * G}}}},
 	}}
 	if _, ok := daysToFull(disk, slow, now); ok {
 		t.Error("a filesystem filling in years was reported")
 	}
-}
-
-func mirrorOf(t *testing.T, d digest.Digest) serverDigest {
-	t.Helper()
-	raw, _ := json.Marshal(d)
-	var m serverDigest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		t.Fatal(err)
-	}
-	return m
 }
 
 func TestRenderDigest(t *testing.T) {
@@ -227,15 +145,15 @@ func TestRenderDigest(t *testing.T) {
 	const G = 1 << 30
 	state := digestState{Snapshots: []digestSnapshot{{
 		At: now.Add(-24 * time.Hour),
-		Totals: digestTotals{
-			Disks:                  []digestDisk{{Mountpoint: "/srv/media", UsedBytes: 886 * G}},
+		Totals: digest.Totals{
+			Disks:                  []digest.Disk{{Mountpoint: "/srv/media", UsedBytes: 886 * G}},
 			WantedMovieSubtitles:   ptr(6),
 			WantedEpisodeSubtitles: ptr(9),
 			FailingIndexers:        ptr(0),
 		},
 	}}}
 
-	got := renderDigest(mirrorOf(t, fullDigest()), state, now)
+	got := renderDigest(fullDigest(), state, now)
 	for _, want := range []string{
 		"⚠️ <b>Precisa de atenção</b>\n• disk: /srv/media is 94% full, 52G left",
 		"• o servidor reiniciou há 5h",
@@ -270,7 +188,7 @@ func TestRenderQuietDigest(t *testing.T) {
 		FailingIndexers: ptr(0),
 	}}
 
-	got := renderDigest(mirrorOf(t, d), digestState{}, now)
+	got := renderDigest(d, digestState{}, now)
 	want := "✅ Nada precisa de atenção agora\n\n" +
 		"<i>Nada chegou, falhou ou reiniciou nas últimas 24h.</i>\n\n" +
 		"💾 <b>Disco</b>\n• <code>/</code> 10%"
@@ -279,40 +197,19 @@ func TestRenderQuietDigest(t *testing.T) {
 	}
 }
 
-// --- end to end: the server's tool, Claude for the headline, Telegram ------------
+// --- end to end: the report, Claude for the headline, Telegram ------------
 
-func newDigestServer(t *testing.T, d digest.Digest) string {
-	t.Helper()
-	server := sdk.NewServer(&sdk.Implementation{Name: "fake", Version: "1"}, nil)
-	sdk.AddTool(server, &sdk.Tool{Name: digestTool, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}},
-		func(context.Context, *sdk.CallToolRequest, struct {
-			Hours int `json:"hours"`
-		}) (*sdk.CallToolResult, digest.Digest, error) {
-			return nil, d, nil
-		})
-	handler := sdk.NewStreamableHTTPHandler(
-		func(*http.Request) *sdk.Server { return server },
-		&sdk.StreamableHTTPOptions{Stateless: true, DisableLocalhostProtection: true},
-	)
-	s := httptest.NewServer(handler)
-	t.Cleanup(s.Close)
-	return s.URL
-}
-
-func newDigestBot(t *testing.T, mcpURL string, claude *fakeClaude) (*Bot, *fakeBotAPI) {
+func newDigestBot(t *testing.T, d digest.Digest, claude *fakeClaude) (*Bot, *fakeBotAPI) {
 	t.Helper()
 	api := newFakeBotAPI(t)
 	tg, err := bot.New("123:test", bot.WithServerURL(api.URL), bot.WithSkipGetMe())
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewMCP(mcpURL, testToken, NewApprovals(time.Second).Elicit)
-	t.Cleanup(m.Close)
-
 	b := &Bot{
-		cfg: Config{DigestStatePath: filepath.Join(t.TempDir(), "digest.json")},
-		mcp: m,
-		tg:  tg,
+		cfg:    Config{DigestStatePath: filepath.Join(t.TempDir(), "digest.json")},
+		digest: func(context.Context, int) digest.Digest { return d },
+		tg:     tg,
 	}
 	if claude != nil {
 		b.headliner = newHeadliner(defaultDigestModel,
@@ -326,7 +223,7 @@ func TestScheduledDigestSendsAndRecords(t *testing.T) {
 		message("end_turn", `[{"type":"thinking","thinking":"","signature":"s"},`+
 			`{"type":"text","text":"O disco de mídia\nestá em 94% e o sonarr reiniciou."}]`),
 	)
-	b, api := newDigestBot(t, newDigestServer(t, fullDigest()), claude)
+	b, api := newDigestBot(t, fullDigest(), claude)
 
 	b.sendDigest(context.Background(), []int64{42, 7}, true)
 
@@ -374,7 +271,7 @@ func TestScheduledDigestSendsAndRecords(t *testing.T) {
 }
 
 func TestDigestOnRequestIsNotRecorded(t *testing.T) {
-	b, api := newDigestBot(t, newDigestServer(t, fullDigest()), nil)
+	b, api := newDigestBot(t, fullDigest(), nil)
 
 	b.sendDigest(context.Background(), []int64{42}, false)
 
@@ -389,7 +286,7 @@ func TestDigestOnRequestIsNotRecorded(t *testing.T) {
 
 func TestDigestGoesWithoutAFailedHeadline(t *testing.T) {
 	claude := newFakeClaude(t) // nothing scripted: the request fails
-	b, api := newDigestBot(t, newDigestServer(t, fullDigest()), claude)
+	b, api := newDigestBot(t, fullDigest(), claude)
 
 	b.sendDigest(context.Background(), []int64{42}, true)
 
@@ -406,7 +303,7 @@ func TestRefusedHeadlineStillShowsItsCost(t *testing.T) {
 	claude := newFakeClaude(t, `{"id":"msg","type":"message","role":"assistant","model":"claude-haiku-5-5",`+
 		`"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber"},`+
 		`"stop_sequence":null,"usage":{"input_tokens":1000,"output_tokens":10}}`)
-	b, api := newDigestBot(t, newDigestServer(t, fullDigest()), claude)
+	b, api := newDigestBot(t, fullDigest(), claude)
 
 	b.sendDigest(context.Background(), []int64{42}, false)
 
@@ -417,24 +314,9 @@ func TestRefusedHeadlineStillShowsItsCost(t *testing.T) {
 	}
 }
 
-func TestDigestReportsAServerWithoutTheTool(t *testing.T) {
-	url, _ := newCommandServer(t) // a server without nautilus_daily_digest
-	b, api := newDigestBot(t, url, nil)
-
-	b.sendDigest(context.Background(), []int64{42}, true)
-
-	if got := api.texts(); !strings.Contains(got, "Não consegui montar o resumo diário") ||
-		!strings.Contains(got, "precisa ser atualizado") {
-		t.Errorf("the failure was not reported to the chat:\n%s", got)
-	}
-	if state, _ := loadDigestState(b.cfg.DigestStatePath); state.LastScheduled.IsZero() || len(state.Snapshots) != 0 {
-		t.Errorf("a failed digest should count as sent, with nothing to compare: %+v", state)
-	}
-}
-
 func TestConfigDigest(t *testing.T) {
 	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42, 7", AdminUsersEnv: "42",
-		AllowedChatsEnv: "-100", MCPURLEnv: "http://x/mcp", mcpTokenEnv: "t", "XDG_STATE_HOME": "/var/state"}
+		AllowedChatsEnv: "-100", "XDG_STATE_HOME": "/var/state"}
 
 	setEnv(t, base)
 	cfg, err := LoadConfig()

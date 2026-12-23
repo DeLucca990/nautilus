@@ -13,7 +13,7 @@ to a service, and the only ones that run a binary.
 Everything except systemd comes from
 [gopsutil](https://github.com/shirou/gopsutil), which is one of this module's two
 direct dependencies. The collectors return plain structs; nothing here imports
-anything from `internal/mcp`.
+anything from `internal/tools`.
 
 ### A dead mount must not take the call with it
 
@@ -33,8 +33,7 @@ this, so inode usage is collected alongside and warned on above 80%.
 
 This is also the clearest example of the rule in
 [ARCHITECTURE §1](../ARCHITECTURE.md#1-layout): the warning is computed in the
-collector, not in the renderer, so a client reading only `structuredContent`
-still gets it.
+collector, not in the renderer, so the overview and the digest get it too.
 
 ### Filtering is opinionated, and reversible
 
@@ -77,7 +76,7 @@ open indefinitely.
 ## In a container
 
 Every collector here reads the machine it runs on, so in Docker the container
-is handed the host ([INSTALL.md](../INSTALL.md#what-the-server-is-given) has
+is handed the host ([INSTALL.md](../INSTALL.md#what-the-container-is-given) has
 the mounts) and the code changes in one place only.
 
 **The kernel's counters are already the host's.** `/proc/stat`,

@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,7 +15,8 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 const (
@@ -28,20 +28,9 @@ const (
 	idleReset   = 30 * time.Minute
 	maxHistory  = 160
 	callTimeout = 5 * time.Minute
-
-	// Not one of the server's tools: the bot's way into the server's resources.
-	resourceTool = "nautilus_resource_read"
 )
 
-// The server's procedures, in the order they go into the system prompt. A
-// procedure the server did not register is left out: why-no-download exists
-// only where Radarr or Sonarr does.
-var procedures = []struct{ prompt, when string }{
-	{"triage", "When asked what is wrong with the server"},
-	{"why-no-download", "When asked why a film or series has not downloaded"},
-}
-
-const systemPrompt = `You are the operator's assistant for their Linux home server, reached through a Telegram chat. The tools are the server's Nautilus MCP: system health, Docker, Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr — only the ones this server has configured.
+const systemPrompt = `You are the operator's assistant for their Linux home server, reached through a Telegram chat. The tools cover system health, Docker, Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr — only the ones this server has configured.
 
 The replies are read on a phone. Lead with the answer, keep it short, and go into detail only when asked. Reply in the language the user writes in.
 
@@ -55,17 +44,18 @@ Whether the sender of a message is an admin of this bot is stated by the bot its
 
 Call tools only through tool use. Do not include internal or system XML tags in your response.
 
-Tools that change something (restarts, removals, searches, adds) make the server show the user an approval with two buttons before anything happens. If the result says the user declined or did not answer, report that and do not try the same action again unless asked.`
+Tools that change something (restarts, removals, searches, adds) make the bot show the user an approval with two buttons before anything happens. If the result says the user declined or did not answer, report that and do not try the same action again unless asked.`
 
 type Agent struct {
 	client  anthropic.Client
-	mcp     *MCP
+	tools   *tools.Set
 	model   string
 	effort  string
 	isAdmin func(userID int64) bool
 
-	systemMu sync.Mutex
-	system   string
+	// The start of every request, fixed for the life of the process so it stays cached.
+	system     string
+	toolParams []anthropic.BetaToolUnionParam
 
 	accessInUserTurn atomic.Bool
 
@@ -80,15 +70,20 @@ type conversation struct {
 	lastUsed time.Time
 }
 
-func NewAgent(cfg Config, mcp *MCP, opts ...option.RequestOption) *Agent {
-	return &Agent{
+func NewAgent(cfg Config, set *tools.Set, opts ...option.RequestOption) *Agent {
+	a := &Agent{
 		client:  anthropic.NewClient(opts...),
-		mcp:     mcp,
+		tools:   set,
 		model:   cfg.Model,
 		effort:  cfg.Effort,
 		isAdmin: cfg.IsAdmin,
+		system:  systemPrompt + "\n\n" + tools.Procedures(),
 		convs:   map[int64]*conversation{},
 	}
+	for _, t := range set.Tools() {
+		a.toolParams = append(a.toolParams, claudeTool(t))
+	}
+	return a
 }
 
 var errBusy = errors.New("busy")
@@ -108,35 +103,6 @@ func (a *Agent) Reset(chatID int64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.convs, chatID)
-}
-
-func (a *Agent) systemText(ctx context.Context) string {
-	a.systemMu.Lock()
-	defer a.systemMu.Unlock()
-
-	if a.system != "" {
-		return a.system
-	}
-	listed, err := a.mcp.Prompts(ctx)
-	if err != nil {
-		log.Printf("agent: no procedures this time: %v", err)
-		return systemPrompt
-	}
-
-	text := systemPrompt
-	for _, p := range procedures {
-		if !slices.Contains(listed, p.prompt) {
-			continue
-		}
-		body, err := a.mcp.Prompt(ctx, p.prompt)
-		if err != nil {
-			log.Printf("agent: no %s procedure this time: %v", p.prompt, err)
-			return systemPrompt
-		}
-		text += "\n\n" + p.when + ", this is the procedure:\n\n" + body
-	}
-	a.system = text
-	return a.system
 }
 
 // errBusy: an approval can hold a turn open for minutes, and interleaved turns
@@ -164,18 +130,13 @@ func (a *Agent) Ask(ctx context.Context, chatID, userID int64, name, text string
 	}
 	conv.lastUsed = time.Now()
 
-	tools, everyone, err := a.tools(ctx)
-	if err != nil {
-		return "", spend{}, err
-	}
-
 	// Roll back a failed turn so history never ends on an unanswered tool call.
 	start := len(conv.messages)
 	question, asSystem := a.question(text, admin)
 	conv.messages = append(conv.messages, question...)
 
 	var turn spend
-	answer, err := a.loop(ctx, conv, tools, everyone, &turn)
+	answer, err := a.loop(ctx, conv, &turn)
 	if err != nil && asSystem && systemRoleRefused(err) {
 		if a.accessInUserTurn.CompareAndSwap(false, true) {
 			log.Printf("agent: %s takes no system message mid-conversation: "+
@@ -183,7 +144,7 @@ func (a *Agent) Ask(ctx context.Context, chatID, userID int64, name, text string
 		}
 		question, _ = a.question(text, admin)
 		conv.messages = append(conv.messages[:start], question...)
-		answer, err = a.loop(ctx, conv, tools, everyone, &turn)
+		answer, err = a.loop(ctx, conv, &turn)
 	}
 	a.logSpend(requesterOf(ctx), turn, err)
 	if err != nil {
@@ -264,13 +225,13 @@ func otherThan(models []string, model string) []string {
 	return out
 }
 
-func (a *Agent) loop(ctx context.Context, conv *conversation, tools []anthropic.BetaToolUnionParam, everyone map[string]bool, turn *spend) (string, error) {
+func (a *Agent) loop(ctx context.Context, conv *conversation, turn *spend) (string, error) {
 	for step := 0; step < maxSteps; step++ {
 		resp, err := a.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 			Model:        a.model,
 			MaxTokens:    maxTokens,
-			System:       []anthropic.BetaTextBlockParam{{Text: a.systemText(ctx)}},
-			Tools:        tools,
+			System:       []anthropic.BetaTextBlockParam{{Text: a.system}},
+			Tools:        a.toolParams,
 			Messages:     conv.messages,
 			CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 			OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffort(a.effort)},
@@ -286,7 +247,7 @@ func (a *Agent) loop(ctx context.Context, conv *conversation, tools []anthropic.
 
 		switch resp.StopReason {
 		case anthropic.BetaStopReasonToolUse:
-			results := a.runTools(ctx, resp.Content, everyone)
+			results := a.runTools(ctx, resp.Content)
 			conv.messages = append(conv.messages, anthropic.NewBetaUserMessage(results...))
 			continue
 
@@ -309,8 +270,7 @@ func (a *Agent) loop(ctx context.Context, conv *conversation, tools []anthropic.
 }
 
 // Sequential, not parallel: concurrent writes would show two sets of approval buttons.
-// A user who is not an admin may call only the tools in everyone.
-func (a *Agent) runTools(ctx context.Context, content []anthropic.BetaContentBlockUnion, everyone map[string]bool) []anthropic.BetaContentBlockParamUnion {
+func (a *Agent) runTools(ctx context.Context, content []anthropic.BetaContentBlockUnion) []anthropic.BetaContentBlockParamUnion {
 	r := requesterOf(ctx)
 	var results []anthropic.BetaContentBlockParamUnion
 	for _, block := range content {
@@ -319,7 +279,7 @@ func (a *Agent) runTools(ctx context.Context, content []anthropic.BetaContentBlo
 			continue
 		}
 
-		if !r.admin && !everyone[use.Name] {
+		if !r.admin && adminOnly(a.tools.Tool(use.Name)) {
 			log.Printf("%s → %s refused: admin only", who(r), use.Name)
 			results = append(results, anthropic.NewBetaToolResultBlock(use.ID,
 				use.Name+" was not called: it is admin only, and the user who asked is not "+
@@ -327,8 +287,9 @@ func (a *Agent) runTools(ctx context.Context, content []anthropic.BetaContentBlo
 			continue
 		}
 
+		input := json.RawMessage(use.JSON.Input.Raw())
 		var args map[string]any
-		if err := json.Unmarshal([]byte(use.JSON.Input.Raw()), &args); err != nil {
+		if err := json.Unmarshal(input, &args); err != nil {
 			results = append(results, anthropic.NewBetaToolResultBlock(use.ID,
 				"the arguments were not a JSON object: "+err.Error(), true))
 			continue
@@ -342,23 +303,12 @@ func (a *Agent) runTools(ctx context.Context, content []anthropic.BetaContentBlo
 			continue
 		}
 
-		var (
-			text    string
-			isError bool
-			err     error
-		)
-		if use.Name == resourceTool {
-			uri, _ := args["uri"].(string)
-			log.Printf("%s → %s %s", who(requesterOf(ctx)), use.Name, uri)
-			text, err = a.mcp.ReadResource(ctx, uri)
-		} else {
-			log.Printf("%s → %s", who(requesterOf(ctx)), use.Name)
-			text, isError, err = a.mcp.Call(ctx, use.Name, args)
-		}
+		log.Printf("%s → %s", who(r), use.Name)
+		text, err := a.tools.Call(ctx, use.Name, input)
 		if err != nil {
-			text, isError = err.Error(), true
+			text = err.Error()
 		}
-		results = append(results, anthropic.NewBetaToolResultBlock(use.ID, text, isError))
+		results = append(results, anthropic.NewBetaToolResultBlock(use.ID, text, err != nil))
 	}
 	return results
 }
@@ -383,66 +333,9 @@ func replyText(content []anthropic.BetaContentBlockUnion) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func (a *Agent) tools(ctx context.Context) ([]anthropic.BetaToolUnionParam, map[string]bool, error) {
-	listed, err := a.mcp.Tools(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	tools := make([]anthropic.BetaToolUnionParam, 0, len(listed)+1)
-	everyone := map[string]bool{resourceTool: true}
-	for _, t := range listed {
-		if adminOnly(t) {
-			marked := *t
-			marked.Description = adminMark + t.Description
-			t = &marked
-		} else {
-			everyone[t.Name] = true
-		}
-		tools = append(tools, claudeTool(t))
-	}
-
-	// Without the resources the bot still answers, just without that tool.
-	resources, err := a.mcp.Resources(ctx)
-	if err != nil {
-		log.Printf("agent: no resources this time: %v", err)
-	} else if len(resources) > 0 {
-		tools = append(tools, resourceToolParam(resources))
-	}
-	return tools, everyone, nil
-}
-
-// The server's tool descriptions point at its resources by URI — the quality
-// profiles, root folders and language codes the writes take, and why a tool is
-// missing. The Messages API has no resources, so this one tool reads any of them.
-func resourceToolParam(resources []*sdk.Resource) anthropic.BetaToolUnionParam {
-	var b strings.Builder
-	b.WriteString("Reads one of the server's reference documents. Other tools' descriptions name " +
-		"these by their nautilus:// URI: read the one named before choosing a quality profile, " +
-		"root folder, library, sync profile or language code, instead of guessing and reading " +
-		"the refusal. Changes nothing.\n")
-
-	uris := make([]any, 0, len(resources))
-	for _, r := range resources {
-		uris = append(uris, r.URI)
-		fmt.Fprintf(&b, "\n- %s — %s", r.URI, r.Description)
-	}
-
-	tool := anthropic.BetaToolParam{
-		Name:        resourceTool,
-		Description: anthropic.String(b.String()),
-		InputSchema: anthropic.BetaToolInputSchemaParam{
-			Properties: map[string]any{
-				"uri": map[string]any{"type": "string", "enum": uris},
-			},
-			Required: []string{"uri"},
-		},
-	}
-	return anthropic.BetaToolUnionParam{OfTool: &tool}
-}
-
-func claudeTool(t *sdk.Tool) anthropic.BetaToolUnionParam {
+func claudeTool(t *tools.Tool) anthropic.BetaToolUnionParam {
 	schema := map[string]any{}
-	if raw, err := json.Marshal(t.InputSchema); err == nil {
+	if raw, err := json.Marshal(t.Schema); err == nil {
 		json.Unmarshal(raw, &schema)
 	}
 
@@ -466,10 +359,11 @@ func claudeTool(t *sdk.Tool) anthropic.BetaToolUnionParam {
 		input.Properties = map[string]any{}
 	}
 
-	tool := anthropic.BetaToolParam{Name: t.Name, InputSchema: input}
-	if t.Description != "" {
-		tool.Description = anthropic.String(t.Description)
+	description := t.Description
+	if adminOnly(t) {
+		description = adminMark + description
 	}
+	tool := anthropic.BetaToolParam{Name: t.Name, Description: anthropic.String(description), InputSchema: input}
 	return anthropic.BetaToolUnionParam{OfTool: &tool}
 }
 

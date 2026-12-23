@@ -1,8 +1,8 @@
 services:
-  nautilus-mcp:
+  nautilus:
     build: .
     image: pedrodl/nautilus:latest
-    container_name: nautilus-mcp
+    container_name: nautilus
     env_file: .env
     network_mode: host
     pid: host
@@ -13,6 +13,7 @@ services:
       - HOST_ROOT=/host
       - HOST_ETC=/host/etc
     volumes:
+      - ./data:/data
       - /:/host:ro,rslave
       - /var/run/docker.sock:/var/run/docker.sock
       - /run/dbus:/run/dbus:ro
@@ -20,23 +21,4 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    restart: unless-stopped
-
-  nautilus-bot:
-    build: .
-    image: pedrodl/nautilus:latest
-    container_name: nautilus-bot
-    command: ["/nautilus-bot"]
-    healthcheck:
-      test: ["CMD", "/nautilus-bot", "healthcheck"]
-      start_period: 1m
-    env_file: .env
-    network_mode: host
-    user: "1000:1000"
-    volumes:
-      - ./data:/data
-    read_only: true
-    tmpfs:
-      - /tmp
-    depends_on: [nautilus-mcp]
     restart: unless-stopped

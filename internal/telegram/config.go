@@ -2,9 +2,7 @@ package telegram
 
 import (
 	"fmt"
-	"log"
 	"math"
-	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +16,6 @@ const (
 	AllowedUsersEnv    = "TELEGRAM_ALLOWED_USER_IDS"
 	AdminUsersEnv      = "TELEGRAM_ADMIN_USER_IDS"
 	AllowedChatsEnv    = "TELEGRAM_ALLOWED_CHAT_IDS"
-	MCPURLEnv          = "NAUTILUS_URL"
 	ModelEnv           = "TELEGRAM_MODEL"
 	EffortEnv          = "TELEGRAM_EFFORT"
 	ApprovalTimeoutEnv = "TELEGRAM_APPROVAL_TIMEOUT"
@@ -28,9 +25,6 @@ const (
 	DigestStatePathEnv = "TELEGRAM_DIGEST_STATE_PATH"
 	DailyBudgetEnv     = "TELEGRAM_DAILY_BUDGET_USD"
 	LedgerPathEnv      = "TELEGRAM_LEDGER_PATH"
-
-	mcpAddrEnv  = "NAUTILUS_HTTP_ADDR"
-	mcpTokenEnv = "NAUTILUS_HTTP_TOKEN"
 
 	anthropicKeyEnv   = "ANTHROPIC_API_KEY"
 	anthropicTokenEnv = "ANTHROPIC_AUTH_TOKEN"
@@ -52,9 +46,6 @@ type Config struct {
 	AdminUsers   map[int64]bool
 
 	AllowedChats map[int64]bool
-
-	MCPURL   string
-	MCPToken string
 
 	LLM    bool
 	Model  string
@@ -81,7 +72,6 @@ func LoadConfig() (Config, error) {
 
 	cfg := Config{
 		Token:           env(TokenEnv),
-		MCPToken:        env(mcpTokenEnv),
 		Model:           envOr(ModelEnv, defaultModel),
 		Effort:          strings.ToLower(envOr(EffortEnv, defaultEffort)),
 		ApprovalTimeout: defaultApprovalTimeout,
@@ -130,29 +120,6 @@ func LoadConfig() (Config, error) {
 		problems = append(problems, fmt.Sprintf("%s: %v", AllowedChatsEnv, err))
 	}
 	cfg.AllowedChats = chats
-
-	cfg.MCPURL = env(MCPURLEnv)
-	if cfg.MCPURL == "" {
-		if addr := env(mcpAddrEnv); addr != "" {
-			cfg.MCPURL = "http://" + addr + "/mcp"
-			if host, _, err := net.SplitHostPort(addr); err == nil && isLoopback(host) {
-				log.Printf("%s is unset, so the server is reached at %s — the server's own "+
-					"listen address, which is this machine only if the bot runs on the server's. "+
-					"Elsewhere, set %s to the address that serves it over the tailnet",
-					MCPURLEnv, cfg.MCPURL, MCPURLEnv)
-			}
-		}
-	}
-	if cfg.MCPURL == "" {
-		problems = append(problems, fmt.Sprintf(
-			"%s is not set, and neither is %s to derive it from: the bot needs the "+
-				"server's endpoint, e.g. http://100.101.102.103:3000/mcp",
-			MCPURLEnv, mcpAddrEnv))
-	}
-
-	if cfg.MCPToken == "" {
-		problems = append(problems, fmt.Sprintf("%s is not set: the bot sends the same bearer token as any other client", mcpTokenEnv))
-	}
 
 	if !contains(efforts, cfg.Effort) {
 		problems = append(problems, fmt.Sprintf("%s=%q: must be one of %s", EffortEnv, cfg.Effort, strings.Join(efforts, ", ")))
@@ -290,14 +257,6 @@ func parseUserIDs(raw string) (map[int64]bool, error) {
 		ids[id] = true
 	}
 	return ids, nil
-}
-
-func isLoopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 // Group ids are negative; the bot logs the id of every group it ignores.

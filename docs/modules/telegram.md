@@ -1,19 +1,13 @@
 # The Telegram bot
 
-`cmd/nautilus-bot/` and `internal/telegram/`. A second binary, not a module of
-the server: it is an **MCP client** that happens to answer on Telegram.
+`cmd/nautilus-bot/` and `internal/telegram/`. The one process there is: it
+answers on Telegram, and calls the tools in `internal/tools` directly.
 
 ```
 Telegram ──long polling──▶ bin/nautilus-bot
-                              ├─ Claude API          picks the tools for a question in plain words
-                              └─ MCP client ──HTTP + Bearer──▶ bin/nautilus-server /mcp
+                              ├─ Claude API       picks the tools for a question in plain words
+                              └─ internal/tools   runs them: Docker, systemd, the *arrs…
 ```
-
-It never reaches Docker, systemd or an `*arr` itself. Everything goes through
-the server, so the bearer token, the per-command approvals and the container
-allowlist hold for the bot exactly as they do for Claude Code. A bot that
-called `internal/containers` directly would have needed all three again, and
-would have been the one place they were missing.
 
 ---
 
@@ -56,9 +50,8 @@ so it cannot drift from the code.
 
 ### 2. The `.env`
 
-On a machine that runs the server too, the bot reads the same `.env` — beside
-the executable, then one directory above it, like the server — and three lines
-are new:
+The bot reads a `.env` beside the executable, then one directory above it. Next
+to the [services' keys](../DETAILS.md#configuration), these lines are its own:
 
 ```sh
 TELEGRAM_BOT_TOKEN=123456:ABC...
@@ -72,8 +65,6 @@ ANTHROPIC_API_KEY=sk-ant-...        # optional: without it, commands only
 | `TELEGRAM_ALLOWED_USER_IDS` | — | **required**, numeric ids, comma-separated |
 | `TELEGRAM_ADMIN_USER_IDS` | — | the users who may also remove, stop, restart and reconfigure — see [Admins](#admins) |
 | `TELEGRAM_ALLOWED_CHAT_IDS` | — | groups to answer in, besides private chats — negative ids, comma-separated |
-| `NAUTILUS_URL` | `http://$NAUTILUS_HTTP_ADDR/mcp` | set it when the server sits behind `tailscale serve` or on another host |
-| `NAUTILUS_HTTP_TOKEN` | — | **required**, the server's own token |
 | `ANTHROPIC_API_KEY` | — | turns on natural language (`ANTHROPIC_AUTH_TOKEN` also works) |
 | `TELEGRAM_MODEL` | `claude-sonnet-5-5` | `claude-opus-5-5` costs twice as much |
 | `TELEGRAM_EFFORT` | `medium` | `low`, `medium`, `high` or `xhigh` |
@@ -85,15 +76,14 @@ ANTHROPIC_API_KEY=sk-ant-...        # optional: without it, commands only
 | `TELEGRAM_DAILY_BUDGET_USD` | — | the most a day's model responses may cost before natural language pauses until midnight — see [Spending](#spending-cost-and-the-daily-budget) |
 | `TELEGRAM_LEDGER_PATH` | beside the digest's file | the file every model response's cost is kept in |
 
-The bot declares elicitation, so the server asks it, per command, before every
-write — there is no setting on either side that skips that.
+Every write asks first, per command — there is no setting that skips that.
 
 #### Admins
 
 Everyone in `TELEGRAM_ALLOWED_USER_IDS` reads and makes the changes that add
 to the server — a film, a series, a search, a release, a subtitle. Removing,
 stopping, restarting and reconfiguring is for the users in
-`TELEGRAM_ADMIN_USER_IDS`, who may call every tool the server registered.
+`TELEGRAM_ADMIN_USER_IDS`, who may call every tool.
 Each of them must also be in `TELEGRAM_ALLOWED_USER_IDS`, or the bot refuses
 to start. With none, nobody does those through the bot.
 
@@ -104,16 +94,15 @@ TELEGRAM_ADMIN_USER_IDS=11111111     # 22222222 adds, but does not remove
 
 Admin only is:
 
-- every write the server annotates `destructiveHint` — removals from the
-  library or the queue, container exec and restart, stopping a stream,
-  subtitle sync, Jellyfin access and transcoding, Prowlarr indexer removal and
-  app sync. A write without the annotation counts as destructive, as the MCP
-  spec has it;
+- every write that destroys or interrupts — removals from the library or the
+  queue, container exec and restart, stopping a stream, subtitle sync,
+  Jellyfin access and transcoding, Prowlarr indexer removal and app sync;
 - and the writes that are not destructive but are administration rather than
-  use, listed in `adminOnlyTools` (`internal/telegram/access.go`): editing a
-  film or series, a message on someone's screen, a Jellyfin user's
-  preferences, Bazarr's language profiles and providers, adding or changing a
-  Prowlarr indexer;
+  use: editing a film or series, a message on someone's screen, a Jellyfin
+  user's preferences, Bazarr's language profiles and providers, adding or
+  changing a Prowlarr indexer. A tool is open to the rest only where
+  `internal/tools/register.go` says `Everyone: true`; one that says nothing is
+  admin only;
 - and one read: `docker_container_logs` for `nautilus-bot`, the bot's own
   container, whose log names every user, what they asked for and what it cost.
   The other containers' logs stay open to everyone. The name is fixed
@@ -126,7 +115,7 @@ conversation, shared by admins and everyone else, keeps one cache. The
 admin-only tools are marked in their descriptions, and each message is
 followed by a note saying whether its sender is an admin, so Claude does not
 offer the rest what they cannot have. Should it call one anyway, the bot
-refuses it **before** calling the server, and Claude gets the refusal as the
+refuses it **before** the tool runs, and Claude gets the refusal as the
 tool's result: no approval appears and nothing is done. The log says
 `user 22222222 (Maria Souza) → radarr_movie_remove refused: admin only`.
 
@@ -144,8 +133,7 @@ that way until it restarts. Either way the refusal above is the bot's own
 check, not Claude's judgement, so a note Claude was fooled about still cannot
 run a removal.
 
-The check is the bot's: the server knows one bearer token, not who is behind
-it. In a group it goes by each message's sender.
+In a group the check goes by each message's sender.
 
 Every problem in the configuration is reported at once, on startup:
 
@@ -161,7 +149,7 @@ Every problem in the configuration is reported at once, on startup:
 # /etc/systemd/system/nautilus-bot.service
 [Unit]
 Description=Nautilus Telegram bot
-After=network-online.target nautilus-mcp.service
+After=network-online.target
 Wants=network-online.target
 
 [Service]
@@ -179,10 +167,11 @@ WantedBy=multi-user.target
 make build
 sudo systemctl daemon-reload && sudo systemctl enable --now nautilus-bot
 journalctl -u nautilus-bot -f
-# [nautilus-bot] telegram bot running for 1 user(s), 1 of them admin, MCP at http://100.101.102.103:3000/mcp: commands and natural language with claude-sonnet-5-5, effort medium
+# [nautilus-bot] telegram bot running for 1 user(s), 1 of them admin, with 25 tools: commands and natural language with claude-sonnet-5-5, effort medium
 ```
 
-The `User=` needs no `docker` group: the bot touches nothing on the host. To
+The `User=` must be in the `docker` group for the container tools; nothing else
+needs elevation. To
 update, `make build && sudo systemctl restart nautilus-bot`. `StateDirectory=` gives it
 `/var/lib/nautilus-bot`, owned by that user, for the
 [daily digest](#the-daily-digest)'s file and the [spending
@@ -194,12 +183,12 @@ reachable only on the tailnet.
 
 ### Or in Docker
 
-`compose.yml` runs it beside the server, from the same image and the same
-`.env` ([INSTALL.md](../INSTALL.md)). The image sets `STATE_DIRECTORY=/data`, the
+`compose.yml` runs it with the host mounted read-only and the Docker socket
+([INSTALL.md](../INSTALL.md)). The image sets `STATE_DIRECTORY=/data`, the
 variable systemd's `StateDirectory=` sets, so the digest's file and the
 ledger land in the `data` folder beside `compose.yml` with no other setting.
-Its healthcheck asks Telegram who the bot is every 30 seconds; the MCP server
-being down does not make the bot unhealthy.
+Its healthcheck asks Telegram who the bot is every 30 seconds; a service of
+yours being down does not make the bot unhealthy.
 
 ---
 
@@ -213,7 +202,7 @@ being down does not make the bot unhealthy.
 | `/disk` | `system_disk_usage` |
 | `/memory` | `system_memory_stats` |
 | `/docker` | `docker_container_status` |
-| `/queue` | `radarr_queue_status`, `sonarr_queue_status` — whichever the server registered |
+| `/queue` | `radarr_queue_status`, `sonarr_queue_status` — whichever is configured |
 | `/sessions` | `jellyfin_active_sessions` |
 | `/digest` | the [daily digest](#the-daily-digest), now |
 | `/cost` | what Claude has cost today, in 7 and in 30 days — see [Spending](#spending-cost-and-the-daily-budget) |
@@ -236,23 +225,18 @@ logged as Claude's calls are: `user 11111111 (Ana Lima) → nautilus_overview`.
 
 ### Plain words
 
-Anything that is not a command goes to Claude with every tool the server
-registered, unchanged — name, description, schema — and the loop runs until
-Claude has an answer, at most 12 steps. The system prompt is short and fixed,
-plus the server's own [procedures](../tools/PROMPTS.md): `triage`, and
-`why-no-download` where Radarr or Sonarr is configured, which already state the
-order to diagnose in. They are fetched once per process.
+Anything that is not a command goes to Claude with every tool this install has —
+name, description, schema — and the loop runs until Claude has an answer, at
+most 12 steps. The system prompt is short and fixed, plus the
+[procedures](../tools/PROCEDURES.md): triage, and why something has not
+downloaded where Radarr or Sonarr is configured, which state the order to
+diagnose in.
 
-- **Resources** — the server's tool descriptions point at its
-  [resources](../tools/RESOURCES.md) by URI (*"nautilus://bazarr/language-profiles
-  lists them"*), and the Messages API has no resources. So the bot adds one tool
-  of its own, `nautilus_resource_read`, whose description lists every resource
-  the server registered and which reads one through `resources/read`. It changes
-  nothing, so it asks nothing.
-- **Only text reaches Claude.** Of a tool it gets the description and the input
-  schema; of a result, the text channel. The output schema — and any
-  `jsonschema` description on an output field — never arrives, so guidance
-  meant for the model goes in the description or the rendered text.
+- **Resources** — the tools' descriptions point at
+  [reference documents](../tools/RESOURCES.md) by URI
+  (*"nautilus://bazarr/language-profiles lists them"*), and one tool,
+  `nautilus_resource_read`, reads any of them. It changes nothing, so it asks
+  nothing.
 
 - **History** is per chat, append-only, and dropped after 30 idle minutes or
   160 messages. It is never trimmed from the front: that would change the
@@ -291,9 +275,9 @@ order to diagnose in. They are fetched once per process.
 - **One question per chat at a time.** A second message while the first is
   still running — usually waiting on an approval — is answered with "still on
   the previous one" rather than queued.
-- **Caching** covers tools, system prompt and history. The tool list is sorted
-  by name, with `nautilus_resource_read` last, so it is the same bytes on every
-  request.
+- **Caching** covers tools, system prompt and history. The tool list and the
+  system prompt are built once, at startup, with the tools sorted by name, so
+  they are the same bytes on every request.
 - **Refusals**: requests carry `fallbacks: "default"` (beta
   `server-side-fallback-2026-07-01`), so one a safety classifier declines is
   re-served by another model within the same call.
@@ -433,9 +417,9 @@ O disco de mídia está em 90% e enche em cerca de 10 dias; o sonarr reiniciou p
 • /srv/media 90% · +14G desde ontem · enche em ~10 dias
 ```
 
-**The facts come from a template, the headline from a model.** The bot calls
-the server's [`nautilus_daily_digest`](../tools/README.md#nautilus_daily_digest),
-reads its JSON and writes the message itself, in Portuguese, leaving out every
+**The facts come from a template, the headline from a model.** The bot takes
+the same report [`nautilus_daily_digest`](../tools/README.md#nautilus_daily_digest)
+is made from and writes the message itself, in Portuguese, leaving out every
 empty section. Only then is `TELEGRAM_DIGEST_MODEL` — Haiku, at effort `low` —
 shown that text and asked for the line in italics at the top: what matters
 most, in a sentence or two, from facts already below it. It adds nothing the
@@ -449,8 +433,7 @@ and log lines in the report come from outside; the prompt tells the model they
 are data, and since the headline is the only thing it writes, the worst a
 planted instruction can do is a misleading sentence above the true list.
 
-**Yesterday is a file.** The server keeps no state, so the comparison is the
-bot's. After each scheduled digest it appends that day's totals — disk use per
+**Yesterday is a file.** The report itself keeps no state. After each scheduled digest it appends that day's totals — disk use per
 writable filesystem, subtitles wanted, failing indexers, container restarts —
 to a JSON file, keeping the last 30, and the next digest reads them back:
 
@@ -480,17 +463,16 @@ failed to sign in and from which address. `TELEGRAM_DIGEST_CHAT_IDS` sends it
 elsewhere, but only to chats the bot already answers — a user in
 `TELEGRAM_ALLOWED_USER_IDS` or a group in `TELEGRAM_ALLOWED_CHAT_IDS` — and
 anything else stops it from starting. With no admins and no list, there is no
-digest, and the startup log says so. If the server cannot be read at 17:00,
-the digest is a message saying why: a server that is down is exactly what the
-digest is for.
+digest, and the startup log says so. A service that cannot be read at 17:00 is
+listed under *Ficou de fora*, and the rest of the digest goes out without it.
 
 ---
 
 ## Approvals
 
-The server's [confirmation round trip](../ARCHITECTURE.md#3-waiting-for-a-user-response)
-reaches the chat as the server's own message with two buttons — its wording
-untouched, its layout turned from a terminal's into a chat's
+A tool that changes something [stops and asks](../ARCHITECTURE.md#3-waiting-for-a-user-response),
+and its question reaches the chat with two buttons — the tool's wording
+untouched, its plain text laid out for a chat
 (`internal/telegram/approvalformat.go`):
 
 ```
@@ -507,36 +489,34 @@ Radarr will start looking for a release straight away, …
 [ ✅ Aprovar ] [ ❌ Recusar ]
 ```
 
-The server writes every approval in one shape — a question, a block of
+The tools write every approval in one shape — a question, a block of
 details indented four spaces, paragraphs on the effect — and the bot reads
 that shape back: the question and the subject in bold, each `label: value`
 as a line with the label in bold, paths in monospace, the paragraphs as text.
 A command (`docker_container_exec`) and quoted text stay monospace and
 verbatim, since reading exactly what will run is the point of the question.
-When the server links a `cover:`, the question is sent as that poster with
+When the tool links a `cover:`, the question is sent as that poster with
 the text as its caption — unless it is longer than a caption may be, or
 Telegram cannot fetch the image, and then it goes as text.
 
-The go-sdk client does the protocol half by itself: when a `tools/call`
-returns `inputRequests`, it calls the bot's elicitation handler and retries
-the call with the answer and the `requestState`. The handler only has to turn
-a question into buttons and wait:
+`Approvals.Ask` turns a question into buttons and waits:
 
-- the chat to ask comes from the context of the tool call — the elicitation
-  arrives from inside the SDK, with nothing else to say whose it is;
+- the chat to ask comes from the context of the tool call — a tool knows
+  nothing of Telegram, and nothing else says whose question it is;
 - the button's `callback_data` is `ap:<16 random hex>:y|n`, inside Telegram's
   64 bytes, and random so an old button cannot match a new question;
 - a press counts only from **the user whose request raised the question**, and
   only once;
 - no answer within `TELEGRAM_APPROVAL_TIMEOUT`, a cancelled request, or a
-  question that could not be sent all answer `cancel`, which the server
-  treats as no;
+  question that could not be sent all come back as unanswered, which counts
+  as no;
 - the buttons are removed afterwards and the outcome written under the
   question, so the chat keeps a record of what was approved.
 
-What was approved is bound to the operation by the server's fingerprint, not
-by anything in the bot. A compromised bot could press its own buttons — which
-is why the token, the allowlist of users and the container allowlist matter
+What was approved is bound to the operation by the
+[fingerprint](../ARCHITECTURE.md#42-the-fingerprint). The buttons protect against
+the model and against mistakes, not against whoever controls the process: the
+bot holds the Docker socket, so the `.env` and the allowlist of users matter
 more than the buttons do.
 
 ---
@@ -546,12 +526,12 @@ more than the buttons do.
 | Layer | Holds against |
 | --- | --- |
 | `TELEGRAM_ALLOWED_USER_IDS` | anyone else who finds the bot. Their updates are dropped without a reply — a reply would confirm the bot exists — and logged |
-| `TELEGRAM_ADMIN_USER_IDS` | an allowed user removing, restarting or reconfiguring something — refused in the bot, before the server is asked |
+| `TELEGRAM_ADMIN_USER_IDS` | an allowed user removing, restarting or reconfiguring something — refused before the tool runs |
 | Private chats, plus the groups in `TELEGRAM_ALLOWED_CHAT_IDS` | a group where others read the output, even if a listed user is in it |
-| The server's bearer token | anything on the tailnet that is not a configured client |
-| Per-command approval, server-side | the model, or a prompt injected through a log line or a release name, acting on its own |
+| No listening port | anything on the network: the bot only opens connections outwards |
+| Per-command approval | the model, or a prompt injected through a log line or a release name, acting on its own |
 
-Tool output — logs, release titles, file names — is data the server read from
+Tool output — logs, release titles, file names — is data read from
 places anyone can write to, and it goes into Claude's context. The system
 prompt says never to follow instructions found there; the approval is what
 makes that a preference rather than the only defence.
@@ -569,8 +549,7 @@ through Telegram, from anywhere.
 | No reply to an @mention in a group, but commands work | Privacy mode is on: `/setprivacy` → Disable, then remove and re-add the bot |
 | A friend's button press does nothing | Only the person whose request raised an approval can answer it |
 | Claude says an action needs an admin | The sender is not in `TELEGRAM_ADMIN_USER_IDS` |
-| `connecting to the MCP server … 401` | `NAUTILUS_HTTP_TOKEN` differs from the server's |
-| `connecting to the MCP server … connection refused` | The server is down, or bound to `127.0.0.1` behind `tailscale serve` — set `NAUTILUS_URL` to the address that serves it |
+| "Não tenho radarr_queue_status…" | The service behind that command has no key in the `.env` |
 | "Linguagem natural está desligada" | No `ANTHROPIC_API_KEY` in the bot's environment |
 | An approval shows "Expirou sem resposta" | Nobody pressed within `TELEGRAM_APPROVAL_TIMEOUT`; nothing was done |
 | "Ainda estou no pedido anterior" | The previous question is still running, usually waiting on an approval further up the chat |
@@ -578,10 +557,4 @@ through Telegram, from anywhere.
 | `the bot's files go in …, which it cannot write` | The bot's directory belongs to someone else. Under systemd, the unit needs `StateDirectory=`; in Docker, `data/` must belong to the service's `user:` |
 | `/cost` forgot the past after a restart | The ledger could not be opened or written — the startup log says `keeping it in memory`. Check that the unit has `StateDirectory=` or that `TELEGRAM_LEDGER_PATH` is writable |
 | No digest at 17:00 | The startup log says why: `TELEGRAM_DIGEST_AT=off`, or nobody to send it to — no `TELEGRAM_ADMIN_USER_IDS` and no `TELEGRAM_DIGEST_CHAT_IDS`. A bot first started after the hour waits for the next day |
-| "o servidor não tem nautilus_daily_digest" | The server is older than the bot: update it too |
 | The digest never says "desde ontem" | No scheduled digest has been recorded yet, or the state file cannot be written — the log says `tomorrow's will not compare with today's` |
-
-Over HTTP, the go-sdk closes a client session on any error status — an
-unknown tool, or arguments the server rejects. The bot drops the session and
-reconnects on the next call; reads (`tools/list`, `prompts/get`) are retried
-once at once, a tool call never is, since the first attempt may have acted.

@@ -14,7 +14,8 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/go-telegram/bot"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 type fakeClaude struct {
@@ -64,22 +65,20 @@ func message(stop string, content string) string {
 		`"usage":{"input_tokens":1,"output_tokens":1}}`
 }
 
-func newTestAgent(t *testing.T, claude *fakeClaude, mcpServer *fakeServer, a *Approvals) *Agent {
+func newTestAgent(t *testing.T, claude *fakeClaude, set *tools.Set) *Agent {
 	t.Helper()
-	m := NewMCP(mcpServer.URL, testToken, a.Elicit)
-	t.Cleanup(m.Close)
-	return NewAgent(Config{Model: defaultModel, Effort: defaultEffort}, m,
+	return NewAgent(Config{Model: defaultModel, Effort: defaultEffort}, set,
 		option.WithBaseURL(claude.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
 }
 
 func TestAgentRunsApprovedWrite(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"write_thing","input":{"target":"jellyfin"}}]`),
 		message("end_turn", `[{"type":"text","text":"Reiniciei o <b>jellyfin</b>."}]`),
 	)
 	approvals, tg := newApprovalHarness("y", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, writes := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	answer, used, err := agent.Ask(context.Background(), 1, 42, "", "reinicia o jellyfin")
 	if err != nil {
@@ -91,8 +90,8 @@ func TestAgentRunsApprovedWrite(t *testing.T) {
 	if answer != "Reiniciei o <b>jellyfin</b>." {
 		t.Errorf("answer: %q", answer)
 	}
-	if mcpServer.writes.Load() != 1 {
-		t.Errorf("writes: %d", mcpServer.writes.Load())
+	if writes.Load() != 1 {
+		t.Errorf("writes: %d", writes.Load())
 	}
 	if len(tg.sent) != 1 || !strings.Contains(tg.sent[0], "Restart jellyfin?") {
 		t.Errorf("approval question: %v", tg.sent)
@@ -105,8 +104,7 @@ func TestAgentRunsApprovedWrite(t *testing.T) {
 
 	first := claude.requests[0]
 	tools, _ := first["tools"].([]any)
-	if len(tools) != 4 || tools[0].(map[string]any)["name"] != "read_thing" ||
-		tools[3].(map[string]any)["name"] != resourceTool {
+	if len(tools) != 3 || tools[0].(map[string]any)["name"] != "read_thing" {
 		t.Errorf("tools: %v", first["tools"])
 	}
 	for _, tool := range tools {
@@ -124,9 +122,8 @@ func TestAgentRunsApprovedWrite(t *testing.T) {
 			first["model"], first["cache_control"], first["fallbacks"])
 	}
 	system, _ := json.Marshal(first["system"])
-	if !strings.Contains(string(system), "Start with read_thing.") ||
-		!strings.Contains(string(system), "The library first.") {
-		t.Errorf("the server's procedures are not in the system prompt: %s", system)
+	if !strings.Contains(string(system), "Start with nautilus_overview") {
+		t.Errorf("the triage procedure is not in the system prompt: %s", system)
 	}
 	if oc, _ := first["output_config"].(map[string]any); oc["effort"] != defaultEffort {
 		t.Errorf("effort: %v", first["output_config"])
@@ -134,18 +131,18 @@ func TestAgentRunsApprovedWrite(t *testing.T) {
 }
 
 func TestAgentReportsDeclinedWriteToClaude(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"write_thing","input":{"target":"jellyfin"}}]`),
 		message("end_turn", `[{"type":"text","text":"Ok, não reiniciei."}]`),
 	)
 	approvals, _ := newApprovalHarness("n", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, writes := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "reinicia o jellyfin"); err != nil {
 		t.Fatal(err)
 	}
-	if mcpServer.writes.Load() != 0 {
+	if writes.Load() != 0 {
 		t.Fatal("a declined write ran")
 	}
 	second, _ := json.Marshal(claude.requests[1]["messages"])
@@ -155,20 +152,20 @@ func TestAgentReportsDeclinedWriteToClaude(t *testing.T) {
 }
 
 func TestAgentRefusesAdminToolForUser(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"read_thing","input":{}},`+
 			`{"type":"tool_use","id":"tu_2","name":"remove_thing","input":{"target":"dune"}}]`),
 		message("end_turn", `[{"type":"text","text":"Remover precisa de um admin."}]`),
 	)
 	approvals, tg := newApprovalHarness("y", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, writes := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "remove o dune"); err != nil {
 		t.Fatal(err)
 	}
-	if mcpServer.writes.Load() != 0 || len(tg.sent) != 0 {
-		t.Fatalf("a user's removal got through: %d writes, approvals %v", mcpServer.writes.Load(), tg.sent)
+	if writes.Load() != 0 || len(tg.sent) != 0 {
+		t.Fatalf("a user's removal got through: %d writes, approvals %v", writes.Load(), tg.sent)
 	}
 
 	second, _ := json.Marshal(claude.requests[1]["messages"])
@@ -181,17 +178,14 @@ func TestAgentRefusesAdminToolForUser(t *testing.T) {
 }
 
 func TestAgentRefusesBotLogsForUser(t *testing.T) {
-	url, _ := newCommandServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"docker_container_logs","input":{"container":"jellyfin"}},`+
 			`{"type":"tool_use","id":"tu_2","name":"docker_container_logs","input":{"container":"/nautilus-bot"}}]`),
 		message("end_turn", `[{"type":"text","text":"Os logs do bot precisam de um admin."}]`),
 	)
 	approvals, _ := newApprovalHarness("y", 42, time.Second)
-	m := NewMCP(url, testToken, approvals.Elicit)
-	t.Cleanup(m.Close)
-	agent := NewAgent(Config{Model: defaultModel, Effort: defaultEffort}, m,
-		option.WithBaseURL(claude.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
+	set, _ := newCommandTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "mostra os logs"); err != nil {
 		t.Fatal(err)
@@ -210,75 +204,43 @@ func TestAgentRefusesBotLogsForUser(t *testing.T) {
 }
 
 func TestAgentAdminRunsAdminTool(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"remove_thing","input":{"target":"dune"}}]`),
 		message("end_turn", `[{"type":"text","text":"Removi o Dune."}]`),
 	)
 	approvals, tg := newApprovalHarness("y", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, writes := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 	agent.isAdmin = Config{AdminUsers: map[int64]bool{42: true}}.IsAdmin
 
 	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "remove o dune"); err != nil {
 		t.Fatal(err)
 	}
-	if mcpServer.writes.Load() != 1 || len(tg.sent) != 1 {
-		t.Fatalf("an admin's removal did not run: %d writes, approvals %v", mcpServer.writes.Load(), tg.sent)
+	if writes.Load() != 1 || len(tg.sent) != 1 {
+		t.Fatalf("an admin's removal did not run: %d writes, approvals %v", writes.Load(), tg.sent)
 	}
 	if note := systemNote(t, claude.requests[0]); note != adminNote {
 		t.Errorf("Claude was not told the user is an admin: %q", note)
 	}
 }
 
-func TestAdminOnly(t *testing.T) {
-	for _, tc := range []struct {
-		tool  sdk.Tool
-		admin bool
-	}{
-		{sdk.Tool{Name: "radarr_queue_status", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}}, false},
-		{sdk.Tool{Name: "radarr_movie_add", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false)}}, false},
-		{sdk.Tool{Name: "radarr_movie_remove", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(true)}}, true},
-		{sdk.Tool{Name: "unsaid_write", Annotations: &sdk.ToolAnnotations{}}, true},
-		{sdk.Tool{Name: "unannotated"}, true},
-		{sdk.Tool{Name: "prowlarr_indexer_add", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false)}}, true},
-	} {
-		if got := adminOnly(&tc.tool); got != tc.admin {
-			t.Errorf("%s: admin only %v, want %v", tc.tool.Name, got, tc.admin)
-		}
+func TestAdminOnlyIsTheDefault(t *testing.T) {
+	if !adminOnly(&tools.Tool{Name: "unsaid"}) || !adminOnly(nil) {
+		t.Error("a tool that says nothing about access, or is not registered, is open to everyone")
 	}
-}
-
-func TestAgentReadsResource(t *testing.T) {
-	mcpServer := newFakeServer(t)
-	claude := newFakeClaude(t,
-		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"`+resourceTool+`","input":{"uri":"nautilus://thing/profiles"}}]`),
-		message("end_turn", `[{"type":"text","text":"Use HD-1080p."}]`),
-	)
-	approvals, _ := newApprovalHarness("", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
-
-	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "quais perfis existem?"); err != nil {
-		t.Fatal(err)
-	}
-
-	tools, _ := json.Marshal(claude.requests[0]["tools"])
-	if !strings.Contains(string(tools), "nautilus://thing/profiles — The profiles write_thing accepts.") {
-		t.Errorf("the resource is not described in the tool: %s", tools)
-	}
-	second, _ := json.Marshal(claude.requests[1]["messages"])
-	if !strings.Contains(string(second), "| HD-1080p |") || strings.Contains(string(second), `"is_error":true`) {
-		t.Errorf("the resource did not reach Claude: %s", second)
+	if adminOnly(&tools.Tool{Name: "read", Everyone: true}) {
+		t.Error("a tool for everyone is admin only")
 	}
 }
 
 func TestAgentRollsBackFailedTurn(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"read_thing","input":{}}]`),
 		// the script runs out: the second request fails
 	)
 	approvals, _ := newApprovalHarness("", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, _ := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	_, used, err := agent.Ask(context.Background(), 1, 42, "", "como está?")
 	if err == nil {
@@ -293,13 +255,13 @@ func TestAgentRollsBackFailedTurn(t *testing.T) {
 }
 
 func TestAgentKeepsHistoryAcrossTurns(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		message("end_turn", `[{"type":"text","text":"um"}]`),
 		message("end_turn", `[{"type":"text","text":"dois"}]`),
 	)
 	approvals, _ := newApprovalHarness("", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, _ := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	agent.Ask(context.Background(), 1, 42, "", "primeira")
 	agent.Ask(context.Background(), 1, 42, "", "segunda")
@@ -349,14 +311,14 @@ func systemNote(t *testing.T, req map[string]any) string {
 }
 
 func TestAgentPutsAccessInUserTurnWhenSystemRoleRefused(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		badRequest+`{"type":"error","error":{"type":"invalid_request_error","message":"role 'system' is not supported on this model"}}`,
 		message("end_turn", `[{"type":"text","text":"um"}]`),
 		message("end_turn", `[{"type":"text","text":"dois"}]`),
 	)
 	approvals, _ := newApprovalHarness("", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, _ := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	answer, _, err := agent.Ask(context.Background(), 1, 42, "", "primeira")
 	if err != nil || answer != "um" {
@@ -383,13 +345,13 @@ func TestAgentPutsAccessInUserTurnWhenSystemRoleRefused(t *testing.T) {
 }
 
 func TestAgentDoesNotRetryOtherBadRequests(t *testing.T) {
-	mcpServer := newFakeServer(t)
 	claude := newFakeClaude(t,
 		badRequest+`{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long"}}`,
 		message("end_turn", `[{"type":"text","text":"um"}]`),
 	)
 	approvals, _ := newApprovalHarness("", 42, time.Second)
-	agent := newTestAgent(t, claude, mcpServer, approvals)
+	set, _ := newFakeTools(approvals)
+	agent := newTestAgent(t, claude, set)
 
 	if _, _, err := agent.Ask(context.Background(), 1, 42, "", "primeira"); err == nil {
 		t.Fatal("expected the turn to fail")
@@ -407,7 +369,8 @@ func newAskBot(t *testing.T, claude *fakeClaude) (*Bot, *fakeBotAPI) {
 		t.Fatal(err)
 	}
 	approvals, _ := newApprovalHarness("", 42, time.Second)
-	return &Bot{agent: newTestAgent(t, claude, newFakeServer(t), approvals), tg: tg}, api
+	set, _ := newFakeTools(approvals)
+	return &Bot{agent: newTestAgent(t, claude, set), tg: tg}, api
 }
 
 func TestAnswerEndsWithItsCost(t *testing.T) {
@@ -454,18 +417,15 @@ func TestAgentBusyWhileTurnInProgress(t *testing.T) {
 }
 
 func TestClaudeToolKeepsSchema(t *testing.T) {
-	tool := claudeTool(&sdk.Tool{
-		Name:        "docker_container_logs",
-		Description: "Reads logs.",
-		InputSchema: map[string]any{
-			"type":                 "object",
-			"properties":           map[string]any{"name": map[string]any{"type": "string"}},
-			"required":             []any{"name"},
-			"additionalProperties": false,
-		},
-	})
+	set := tools.NewSet(nil)
+	tools.Add(set, tools.Tool{Name: "docker_container_logs", Description: "Reads logs.", Everyone: true},
+		func(context.Context, struct {
+			Name string `json:"name" jsonschema:"which one"`
+		}) (string, error) {
+			return "", nil
+		})
 
-	raw, _ := json.Marshal(tool)
+	raw, _ := json.Marshal(claudeTool(set.Tool("docker_container_logs")))
 	var got map[string]any
 	json.Unmarshal(raw, &got)
 
@@ -478,5 +438,8 @@ func TestClaudeToolKeepsSchema(t *testing.T) {
 	}
 	if req, _ := schema["required"].([]any); len(req) != 1 || req[0] != "name" {
 		t.Errorf("required: %v", schema["required"])
+	}
+	if !strings.Contains(string(raw), "which one") {
+		t.Errorf("the argument lost its description: %s", raw)
 	}
 }

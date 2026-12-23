@@ -176,8 +176,8 @@ func workSeverity(s Session) int {
 	}
 }
 
-// Built here rather than in the renderer so a client reading only
-// structuredContent sees them too.
+// Built here rather than in the renderer so that
+// the overview sees them too.
 func sessionWarnings(s Sessions) []string {
 	var out []string
 

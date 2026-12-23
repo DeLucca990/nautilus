@@ -12,7 +12,8 @@ import (
 	"time"
 
 	"github.com/go-telegram/bot"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 func TestCommandsHaveValidNames(t *testing.T) {
@@ -73,51 +74,30 @@ func (f *fakeBotAPI) texts() string {
 	return strings.Join(f.sent, "\n---\n")
 }
 
-// newCommandServer registers read tools that echo the container they got, and
+// newCommandTools has read tools that echo the container they got, and
 // docker_container_restart. sonarr_queue_status is left out, as on a server
 // without Sonarr.
-func newCommandServer(t *testing.T) (url string, restarts *atomic.Int32) {
-	t.Helper()
+func newCommandTools(a *Approvals) (set *tools.Set, restarts *atomic.Int32) {
 	restarts = &atomic.Int32{}
-	server := sdk.NewServer(&sdk.Implementation{Name: "fake", Version: "1"}, nil)
+	set = tools.NewSet(a.Ask)
 
 	type args struct {
 		Container string `json:"container,omitempty"`
 	}
-	echo := func(_ context.Context, req *sdk.CallToolRequest, in args) (*sdk.CallToolResult, any, error) {
-		text := fmt.Sprintf("%s container=%s", req.Params.Name, in.Container)
-		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, nil, nil
-	}
-	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
-	sdk.AddTool(server, &sdk.Tool{Name: "docker_container_logs", Annotations: read}, echo)
-	sdk.AddTool(server, &sdk.Tool{Name: "radarr_queue_status", Annotations: read}, echo)
-	sdk.AddTool(server, &sdk.Tool{Name: "docker_container_restart", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(true)}},
-		func(_ context.Context, req *sdk.CallToolRequest, in args) (*sdk.CallToolResult, any, error) {
-			if pending, err := confirmed(req, "Restart the container "+in.Container+"?", "fp-"+in.Container); pending != nil || err != nil {
-				return pending, nil, err
-			}
-			restarts.Add(1)
-			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: in.Container + " is running again"}}}, nil, nil
+	for _, name := range []string{"docker_container_logs", "radarr_queue_status"} {
+		tools.Add(set, tools.Tool{Name: name, Everyone: true}, func(_ context.Context, in args) (string, error) {
+			return fmt.Sprintf("%s container=%s", name, in.Container), nil
 		})
-
-	handler := sdk.NewStreamableHTTPHandler(
-		func(*http.Request) *sdk.Server { return server },
-		&sdk.StreamableHTTPOptions{Stateless: true, DisableLocalhostProtection: true},
-	)
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer "+testToken {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(s.Close)
-	return s.URL, restarts
+	}
+	tools.Add(set, tools.Tool{Name: "docker_container_restart"}, func(_ context.Context, in args) (string, error) {
+		restarts.Add(1)
+		return in.Container + " is running again", nil
+	})
+	return set, restarts
 }
 
 func newCommandBot(t *testing.T, press string, admins ...int64) (*Bot, *fakeBotAPI, *fakeTelegram, *atomic.Int32) {
 	t.Helper()
-	url, restarts := newCommandServer(t)
 	api := newFakeBotAPI(t)
 	approvals, asked := newApprovalHarness(press, 42, time.Second)
 
@@ -125,14 +105,13 @@ func newCommandBot(t *testing.T, press string, admins ...int64) (*Bot, *fakeBotA
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewMCP(url, testToken, approvals.Elicit)
-	t.Cleanup(m.Close)
+	set, restarts := newCommandTools(approvals)
 
 	cfg := Config{AdminUsers: map[int64]bool{}}
 	for _, id := range admins {
 		cfg.AdminUsers[id] = true
 	}
-	return &Bot{cfg: cfg, mcp: m, approvals: approvals, tg: tg}, api, asked, restarts
+	return &Bot{cfg: cfg, tools: set, approvals: approvals, tg: tg}, api, asked, restarts
 }
 
 func runCommandText(b *Bot, userID int64, text string) {
