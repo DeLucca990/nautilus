@@ -245,8 +245,9 @@ func registerRadarrTools(s *Set) {
 		Everyone: true,
 		Description: "Adds a movie to Radarr and, by default, starts searching for a release " +
 			"immediately. Takes the tmdb_id from radarr_movie_lookup — call that first, and do " +
-			"not guess an id. Quality defaults to the HD-1080p profile, so pass " +
-			"'quality_profile' only when the user asked for a different resolution. The root " +
+			"not guess an id. Quality defaults to the HD-1080p profile: when the user names no " +
+			"quality, omit 'quality_profile' and do not ask; when they do ('em 4k', 'in 720p'), " +
+			"pass that resolution. The root " +
 			"folder may be omitted only when Radarr has exactly one, because it decides which " +
 			"disk fills up. Asks the user before adding anything, showing the film and the " +
 			"destination it resolved.",
@@ -262,6 +263,8 @@ func registerRadarrTools(s *Set) {
 			"movie has already been added', because adding is not what is being asked for. " +
 			"Takes Radarr's movie_id from radarr_library_status, which is NOT the TMDB id. Not " +
 			"to be confused with radarr_movie_lookup, which searches TMDB for a film to add. " +
+			"Searches with the quality profile the movie already has: when the user asks for " +
+			"another quality, change it first with radarr_movie_edit. " +
 			"Asks the user first.",
 	}, handleRadarrSearch)
 
@@ -433,8 +436,9 @@ func registerSonarrTools(s *Set) {
 			"that first, and do not guess an id. The parameter that decides the size of this is " +
 			"'monitor': it defaults to 'all', which on a long-running show means downloading the " +
 			"entire back catalogue — pass 'future' for a show wanted only from now on, or " +
-			"'firstSeason' to try one season first. Quality defaults to the HD-1080p profile. " +
-			"The root folder may be omitted only when Sonarr has exactly one, because it decides " +
+			"'firstSeason' to try one season first. Quality defaults to the HD-1080p profile: when the user " +
+			"names no quality, omit 'quality_profile' and do not ask; when they do ('em 4k', 'in " +
+			"720p'), pass that resolution. The root folder may be omitted only when Sonarr has exactly one, because it decides " +
 			"which disk fills up. Asks the user before adding anything, showing the show, how " +
 			"many seasons it has and the destination it resolved.",
 	}, handleSonarrAdd)
@@ -450,7 +454,9 @@ func registerSonarrTools(s *Set) {
 			"Searches the whole series by default; pass 'season' for one season, or " +
 			"'episode_ids' from sonarr_missing_episodes for specific episodes — the whole-series " +
 			"form on a long-running show is hundreds of grabs at once. Takes Sonarr's series_id " +
-			"from sonarr_library_status, which is NOT the TVDB id. Asks the user first.",
+			"from sonarr_library_status, which is NOT the TVDB id. Searches with the quality " +
+			"profile the series already has: when the user asks for another quality, change it " +
+			"first with sonarr_series_edit, which applies to the whole series. Asks the user first.",
 	}, handleSonarrSearch)
 
 	Add(s, Tool{

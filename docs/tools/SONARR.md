@@ -337,7 +337,8 @@ episodes.
 ```
 
 Everything else works as in Radarr: quality defaults to `HD-1080p` matched by
-name and case-insensitively, falling back to the only profile there is and
+name and case-insensitively, `4k`, `1080p` and `720p` find the profile for that
+resolution, falling back to the only profile there is and
 refusing rather than guessing when there is a real choice; `root_folder` may be
 omitted only when Sonarr has exactly one; a series Sonarr already has is refused,
 pointing at `sonarr_series_search` with the `series_id` to use.

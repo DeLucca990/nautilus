@@ -14,7 +14,7 @@ import (
 type sonarrAddInput struct {
 	TvdbID int `json:"tvdb_id" jsonschema:"TVDB id of the series, from sonarr_series_lookup. Look it up first — a title alone does not identify a show, and this is what the user will be asked to approve"`
 
-	QualityProfile string `json:"quality_profile,omitempty" jsonschema:"quality profile by name or id. Omit it to get HD-1080p, which is the default resolution; name one only when the user asked for a different quality. If the install has no HD-1080p profile and more than one to choose from, the add is refused and the options are listed"`
+	QualityProfile string `json:"quality_profile,omitempty" jsonschema:"a resolution ('4k', '1080p', '720p'), or a quality profile by name or id. Omit it to get HD-1080p, the default; pass it only when the user asked for a quality, and then always. If the install has no HD-1080p profile and more than one to choose from, the add is refused and the options are listed"`
 	RootFolder     string `json:"root_folder,omitempty" jsonschema:"root folder path to store the series in; may be omitted only when Sonarr has exactly one, since this decides which disk fills up"`
 
 	Monitor string `json:"monitor,omitempty" jsonschema:"which episodes Sonarr should try to get: all, future, missing, existing, recent, pilot, firstSeason, lastSeason, latestSeason, monitorSpecials, unmonitorSpecials or none. Defaults to all, which on a long-running show means downloading the entire back catalogue — pass 'future' for a show the user only wants from now on, or 'firstSeason' to try one season first"`

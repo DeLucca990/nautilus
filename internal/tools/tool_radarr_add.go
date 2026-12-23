@@ -11,7 +11,7 @@ import (
 type addInput struct {
 	TmdbID int `json:"tmdb_id" jsonschema:"TMDB id of the movie, from radarr_movie_lookup. Look it up first — a title alone does not identify a film, and this is what the user will be asked to approve"`
 
-	QualityProfile string `json:"quality_profile,omitempty" jsonschema:"quality profile by name or id. Omit it to get HD-1080p, which is the default resolution; name one only when the user asked for a different quality. If the install has no HD-1080p profile and more than one to choose from, the add is refused and the options are listed"`
+	QualityProfile string `json:"quality_profile,omitempty" jsonschema:"a resolution ('4k', '1080p', '720p'), or a quality profile by name or id. Omit it to get HD-1080p, the default; pass it only when the user asked for a quality, and then always. If the install has no HD-1080p profile and more than one to choose from, the add is refused and the options are listed"`
 	RootFolder     string `json:"root_folder,omitempty" jsonschema:"root folder path to store the movie in; may be omitted only when Radarr has exactly one, since this decides which disk fills up"`
 
 	Monitored   *bool `json:"monitored,omitempty" jsonschema:"whether Radarr should try to get this movie; defaults to true. An unmonitored movie is added and then ignored"`

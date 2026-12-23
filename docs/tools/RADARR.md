@@ -214,11 +214,16 @@ fastest way to catch the wrong film before it downloads.
 **Quality defaults to `HD-1080p`** — 1080p is what someone asking for a film
 without saying more wants. The profile is matched by name, case-insensitively,
 because profile ids are not stable across installs, and `HD-1080p` is what
-Radarr ships with. Name a profile explicitly only for a different resolution.
+Radarr ships with.
 
-An install that renamed or deleted that profile falls back to the only profile
-there is; with several to choose from and no `HD-1080p` among them, the add is
-refused and the options are listed rather than guessed at.
+**Asking for another resolution is enough**: `4k`, `1080p` or `720p` finds the one
+profile whose name is about that resolution — `Ultra-HD`, `UHD-2160p` and
+`Filmes 4K` all answer to `4k`. With none, or more than one, the add is refused
+and the options are listed. A film already in the library keeps its profile, so
+changing it is an [edit](#radarr_movie_edit) followed by a search.
+
+An install that renamed or deleted `HD-1080p` gets its one 1080p profile, or the
+only profile there is; with a real choice left, the add is refused and the options are listed rather than guessed at.
 
 `root_folder` has no such default and may be omitted **only when Radarr has
 exactly one** — it decides which disk fills up, and no name suggests the right

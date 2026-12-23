@@ -283,6 +283,7 @@ internal/services/   systemd units, over systemctl
 internal/containers/ docker, over the Engine API on the unix socket
 internal/radarr/     radarr, over its v3 HTTP API
 internal/sonarr/     sonarr, over its v3 HTTP API
+internal/quality/    matches "4k" to a quality profile, for Radarr and Sonarr
 internal/jellyfin/   jellyfin, over its HTTP API
 internal/bazarr/     bazarr, over its HTTP API
 internal/prowlarr/   prowlarr, over its v1 HTTP API

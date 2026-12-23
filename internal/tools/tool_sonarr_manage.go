@@ -172,7 +172,7 @@ func handleSonarrImport(ctx context.Context, in sonarrImportInput) (string, erro
 type sonarrEditInput struct {
 	SeriesID       int      `json:"series_id" jsonschema:"the series, from sonarr_library_status"`
 	Monitored      *bool    `json:"monitored,omitempty" jsonschema:"false makes Sonarr ignore the whole series; the files stay"`
-	QualityProfile string   `json:"quality_profile,omitempty" jsonschema:"by name — nautilus://sonarr/quality-profiles lists them"`
+	QualityProfile string   `json:"quality_profile,omitempty" jsonschema:"a resolution ('4k', '1080p', '720p') or a profile by name — nautilus://sonarr/quality-profiles lists them"`
 	SeriesType     string   `json:"series_type,omitempty" jsonschema:"standard, daily or anime — how release names are numbered"`
 	AddTags        []string `json:"add_tags,omitempty" jsonschema:"existing Sonarr tags, by label"`
 	RemoveTags     []string `json:"remove_tags,omitempty"`

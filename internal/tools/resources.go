@@ -50,7 +50,7 @@ func registerResources(s *Set) {
 
 	var b strings.Builder
 	b.WriteString("Reads one of the server's reference documents. Other tools' descriptions name " +
-		"these by their nautilus:// URI: read the one named before choosing a quality profile, " +
+		"these by their nautilus:// URI: read the one named before choosing a quality profile by name, " +
 		"root folder, library, sync profile or language code, instead of guessing and reading " +
 		"the refusal. Changes nothing.\n")
 	uris := make([]any, 0, len(resources))
@@ -91,18 +91,18 @@ func resources() []resource {
 		"is missing rather than leaving 'I cannot do that' unexplained. Holds no secrets.", handleConfigurationResource)
 
 	if radarr.Configured() {
-		add(resourceRadarrProfiles, "The quality profiles radarr_movie_add accepts, by name. Read this "+
-			"before passing 'quality_profile' — the names are whatever this Radarr was "+
-			"configured with, not a fixed list.", handleRadarrProfilesResource)
+		add(resourceRadarrProfiles, "The quality profiles radarr_movie_add accepts, by name. A plain "+
+			"resolution ('4k', '1080p', '720p') needs no reading; read this for anything else — "+
+			"the names are whatever this Radarr was configured with, not a fixed list.", handleRadarrProfilesResource)
 
 		add(resourceRadarrFolders, "The root folders radarr_movie_add can put a film in, with the free "+
 			"space on each. This is the parameter that decides which disk fills up.", handleRadarrFoldersResource)
 	}
 
 	if sonarr.Configured() {
-		add(resourceSonarrProfiles, "The quality profiles sonarr_series_add accepts, by name. Read this "+
-			"before passing 'quality_profile' — the names are whatever this Sonarr was "+
-			"configured with, not a fixed list.", handleSonarrProfilesResource)
+		add(resourceSonarrProfiles, "The quality profiles sonarr_series_add accepts, by name. A plain "+
+			"resolution ('4k', '1080p', '720p') needs no reading; read this for anything else — "+
+			"the names are whatever this Sonarr was configured with, not a fixed list.", handleSonarrProfilesResource)
 
 		add(resourceSonarrFolders, "The root folders sonarr_series_add can put a show in, with the free "+
 			"space on each. This is the parameter that decides which disk fills up — and a "+

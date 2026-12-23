@@ -28,6 +28,7 @@ internal/tools/              what the bot can do — registration, handlers, ren
                              procedures and resources
 internal/overview/           every cheap check at once          (composes the collectors below)
 internal/digest/             what happened over a window        (composes the same, and the overview)
+internal/quality/            "4k" → the quality profile for it  (shared by radarr and sonarr)
 internal/system/             host, CPU, memory, disk            (gopsutil)
 internal/services/           systemd units                      (systemctl)
 internal/containers/         docker                             (Engine API over the unix socket)

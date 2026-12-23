@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/DeLucca990/nautilus/internal/quality"
 )
 
 // Plan resolves everything and changes nothing; Add performs the one request that
@@ -317,6 +319,9 @@ func resolveQualityProfile(ctx context.Context, c *client, want string) (Quality
 		if p, ok := profileNamed(profiles, DefaultQualityProfile); ok {
 			return p, nil
 		}
+		if p, ok := profileForResolution(profiles, "1080p"); ok {
+			return p, nil
+		}
 		// Renamed or deleted: fall back to the only profile there is, and
 		// refuse rather than guess when there is a choice to make.
 		if len(profiles) == 1 {
@@ -338,9 +343,24 @@ func resolveQualityProfile(ctx context.Context, c *client, want string) (Quality
 	if p, ok := profileNamed(profiles, want); ok {
 		return p, nil
 	}
+	if p, ok := profileForResolution(profiles, want); ok {
+		return p, nil
+	}
 
-	return QualityProfile{}, fmt.Errorf("no quality profile called %q — radarr has %s",
+	return QualityProfile{}, fmt.Errorf("no single quality profile matches %q — radarr has %s",
 		want, joinProfiles(profiles))
+}
+
+func profileForResolution(profiles []QualityProfile, asked string) (QualityProfile, bool) {
+	names := make([]string, len(profiles))
+	for i, p := range profiles {
+		names[i] = p.Name
+	}
+	i, ok := quality.Match(names, asked)
+	if !ok {
+		return QualityProfile{}, false
+	}
+	return profiles[i], true
 }
 
 func profileNamed(profiles []QualityProfile, name string) (QualityProfile, bool) {

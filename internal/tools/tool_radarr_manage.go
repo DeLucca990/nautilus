@@ -201,7 +201,7 @@ func handleRadarrImport(ctx context.Context, in radarrImportInput) (string, erro
 type radarrEditInput struct {
 	MovieID             int      `json:"movie_id" jsonschema:"the movie, from radarr_library_status"`
 	Monitored           *bool    `json:"monitored,omitempty" jsonschema:"false stops Radarr searching for or upgrading it; the file stays"`
-	QualityProfile      string   `json:"quality_profile,omitempty" jsonschema:"by name — nautilus://radarr/quality-profiles lists them"`
+	QualityProfile      string   `json:"quality_profile,omitempty" jsonschema:"a resolution ('4k', '1080p', '720p') or a profile by name — nautilus://radarr/quality-profiles lists them"`
 	MinimumAvailability string   `json:"minimum_availability,omitempty" jsonschema:"announced, inCinemas or released — when Radarr starts searching"`
 	AddTags             []string `json:"add_tags,omitempty" jsonschema:"existing Radarr tags, by label"`
 	RemoveTags          []string `json:"remove_tags,omitempty"`

@@ -137,8 +137,10 @@ rather than choosing:
 - **quality profile** — defaults to `HD-1080p` (`DefaultQualityProfile`),
   matched by name and case-insensitively. Profile ids are not stable across
   installs, so the name is the only portable handle, and `HD-1080p` is what
-  Radarr ships with. An install that renamed or deleted it falls back to the
-  only profile there is; with a real choice and no default present, it refuses
+  Radarr ships with. A resolution (`4k`, `1080p`, `720p`) is matched to the one
+  profile about it by `internal/quality`, shared with Sonarr. An install that
+  renamed or deleted the default gets its one 1080p profile, or the only
+  profile there is; with a real choice and no default present, it refuses
   and lists them. This is the one place the module guesses, and it guesses
   because "1080p" is what a request with no quality in it means.
 - more than one root folder and none named — it lists them. No name suggests

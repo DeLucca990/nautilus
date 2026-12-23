@@ -399,6 +399,31 @@ func TestPlanDefaultsToHD1080p(t *testing.T) {
 		}
 	})
 
+	t.Run("a resolution finds its profile", func(t *testing.T) {
+		m.profiles = []map[string]any{
+			{"id": 4, "name": "HD-1080p"},
+			{"id": 5, "name": "Ultra-HD"},
+			{"id": 6, "name": "HD - 720p/1080p"},
+		}
+
+		plan, err := Plan(context.Background(), AddRequest{TmdbID: 438631, QualityProfile: "4k"})
+		if err != nil {
+			t.Fatalf("Plan in 4k: %v", err)
+		}
+		if plan.QualityProfileID != 5 {
+			t.Errorf("4k resolved to %q, want Ultra-HD", plan.QualityProfileName)
+		}
+	})
+
+	t.Run("4k with no such profile is refused", func(t *testing.T) {
+		m.profiles = []map[string]any{{"id": 4, "name": "HD-1080p"}, {"id": 2, "name": "SD"}}
+
+		_, err := Plan(context.Background(), AddRequest{TmdbID: 438631, QualityProfile: "4k"})
+		if err == nil || !strings.Contains(err.Error(), "HD-1080p") {
+			t.Errorf("want a refusal listing the profiles, got: %v", err)
+		}
+	})
+
 	// Renamed or deleted: the only profile there is beats refusing.
 	t.Run("falls back to the only profile", func(t *testing.T) {
 		m.profiles = []map[string]any{{"id": 7, "name": "Anything Goes"}}
