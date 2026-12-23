@@ -3,19 +3,8 @@ package telegram
 import (
 	"strings"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
-
-var adminOnlyTools = map[string]bool{
-	"radarr_movie_edit":             true,
-	"sonarr_series_edit":            true,
-	"jellyfin_session_message":      true,
-	"jellyfin_user_preferences_set": true,
-	"bazarr_language_profile_set":   true,
-	"bazarr_providers_reset":        true,
-	"prowlarr_indexer_add":          true,
-	"prowlarr_indexer_update":       true,
-}
 
 const botContainer = "nautilus-bot"
 
@@ -25,17 +14,8 @@ func botLogs(tool string, args map[string]any) bool {
 		strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(container), "/"), botContainer)
 }
 
-func adminOnly(t *sdk.Tool) bool {
-	a := t.Annotations
-	switch {
-	case adminOnlyTools[t.Name], a == nil:
-		return true
-	case a.ReadOnlyHint:
-		return false
-	default:
-		return a.DestructiveHint == nil || *a.DestructiveHint
-	}
-}
+// A tool the bot does not have counts as admin only.
+func adminOnly(t *tools.Tool) bool { return t == nil || !t.Everyone }
 
 const (
 	adminMark = "Admin only: the bot refuses it unless the sender is one of its admins. "

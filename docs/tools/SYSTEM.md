@@ -43,8 +43,7 @@ cpu2    12.2%  (usr 8.2  sys 4.1  io 0.0)
 cpu3    10.0%  (usr 4.0  sys 6.0  io 0.0)
 ```
 
-The text shows the three that matter at a glance; nice, IRQ and steal are in the
-structured JSON.
+It shows the three that matter at a glance.
 
 ---
 

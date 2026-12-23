@@ -11,32 +11,28 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 func setEnv(t *testing.T, kv map[string]string) {
 	t.Helper()
-	for _, k := range []string{TokenEnv, AllowedUsersEnv, AdminUsersEnv, AllowedChatsEnv, MCPURLEnv, ModelEnv, EffortEnv,
-		ApprovalTimeoutEnv, mcpAddrEnv, mcpTokenEnv, anthropicKeyEnv, anthropicTokenEnv,
+	for _, k := range []string{TokenEnv, AllowedUsersEnv, AdminUsersEnv, AllowedChatsEnv, ModelEnv, EffortEnv,
+		ApprovalTimeoutEnv, anthropicKeyEnv, anthropicTokenEnv,
 		DigestAtEnv, DigestChatsEnv, DigestModelEnv, DigestStatePathEnv, DailyBudgetEnv, LedgerPathEnv,
 		"STATE_DIRECTORY", "XDG_STATE_HOME"} {
 		t.Setenv(k, kv[k])
 	}
 }
 
-func TestConfigDerivesURLFromServerAddress(t *testing.T) {
+func TestConfigDefaults(t *testing.T) {
 	setEnv(t, map[string]string{
 		TokenEnv:        "123:abc",
 		AllowedUsersEnv: "42, 7",
-		mcpAddrEnv:      "100.1.2.3:3000",
-		mcpTokenEnv:     "tok",
 	})
 	cfg, err := LoadConfig()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if cfg.MCPURL != "http://100.1.2.3:3000/mcp" {
-		t.Errorf("url: %q", cfg.MCPURL)
 	}
 	if !cfg.AllowedUsers[42] || !cfg.AllowedUsers[7] || len(cfg.AllowedUsers) != 2 {
 		t.Errorf("users: %v", cfg.AllowedUsers)
@@ -52,7 +48,7 @@ func TestConfigReportsEveryProblemAtOnce(t *testing.T) {
 	if err == nil {
 		t.Fatal("an empty environment was accepted")
 	}
-	for _, want := range []string{TokenEnv, AllowedUsersEnv, MCPURLEnv, mcpTokenEnv, EffortEnv, ApprovalTimeoutEnv} {
+	for _, want := range []string{TokenEnv, AllowedUsersEnv, EffortEnv, ApprovalTimeoutEnv} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %s:\n%v", want, err)
 		}
@@ -60,7 +56,7 @@ func TestConfigReportsEveryProblemAtOnce(t *testing.T) {
 }
 
 func TestConfigRejectsUsernames(t *testing.T) {
-	setEnv(t, map[string]string{TokenEnv: "x", AllowedUsersEnv: "@pedro", MCPURLEnv: "http://x/mcp", mcpTokenEnv: "t"})
+	setEnv(t, map[string]string{TokenEnv: "x", AllowedUsersEnv: "@pedro"})
 	if _, err := LoadConfig(); err == nil || !strings.Contains(err.Error(), "numeric") {
 		t.Fatalf("a username was accepted as an id: %v", err)
 	}
@@ -269,9 +265,10 @@ func TestReplyReachesClaude(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	set, _ := newFakeTools(approvals)
 	b := &Bot{
 		cfg:    Config{AdminUsers: map[int64]bool{}},
-		agent:  newTestAgent(t, claude, newFakeServer(t), approvals),
+		agent:  newTestAgent(t, claude, set),
 		tg:     tg,
 		ledger: &Ledger{},
 	}
@@ -304,7 +301,7 @@ func TestSpeaker(t *testing.T) {
 }
 
 func TestConfigGroupIDs(t *testing.T) {
-	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42", MCPURLEnv: "http://x/mcp", mcpTokenEnv: "t"}
+	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42"}
 
 	base[AllowedChatsEnv] = "-1001234, -55"
 	setEnv(t, base)
@@ -321,7 +318,7 @@ func TestConfigGroupIDs(t *testing.T) {
 }
 
 func TestConfigAdminUsers(t *testing.T) {
-	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42, 7", MCPURLEnv: "http://x/mcp", mcpTokenEnv: "t"}
+	base := map[string]string{TokenEnv: "x", AllowedUsersEnv: "42, 7"}
 
 	setEnv(t, base)
 	cfg, err := LoadConfig()
@@ -411,17 +408,17 @@ func newApprovalHarness(press string, asUser int64, timeout time.Duration) (*App
 	return a, f
 }
 
-func elicit(a *Approvals, ctx context.Context) string {
-	res, err := a.Elicit(ctx, &sdk.ElicitRequest{Params: &sdk.ElicitParams{Message: "Restart <jellyfin>?"}})
+func ask(a *Approvals, ctx context.Context, question string) tools.Decision {
+	decision, err := a.Ask(ctx, question)
 	if err != nil {
-		return "error: " + err.Error()
+		return tools.Decision("error: " + err.Error())
 	}
-	return res.Action
+	return decision
 }
 
 func TestApprovalAccept(t *testing.T) {
 	a, f := newApprovalHarness("y", 42, time.Second)
-	if got := elicit(a, withRequester(context.Background(), 1, 42, "", false)); got != "accept" {
+	if got := ask(a, withRequester(context.Background(), 1, 42, "", false), "Restart <jellyfin>?"); got != tools.Approved {
 		t.Fatalf("got %s", got)
 	}
 	if !strings.Contains(f.sent[0], "Restart &lt;jellyfin&gt;?") {
@@ -434,14 +431,14 @@ func TestApprovalAccept(t *testing.T) {
 
 func TestApprovalDecline(t *testing.T) {
 	a, _ := newApprovalHarness("n", 42, time.Second)
-	if got := elicit(a, withRequester(context.Background(), 1, 42, "", false)); got != "decline" {
+	if got := ask(a, withRequester(context.Background(), 1, 42, "", false), "Restart <jellyfin>?"); got != tools.Declined {
 		t.Fatalf("got %s", got)
 	}
 }
 
 func TestApprovalTimesOut(t *testing.T) {
 	a, f := newApprovalHarness("", 42, 20*time.Millisecond)
-	if got := elicit(a, withRequester(context.Background(), 1, 42, "", false)); got != "cancel" {
+	if got := ask(a, withRequester(context.Background(), 1, 42, "", false), "Restart <jellyfin>?"); got != tools.Unanswered {
 		t.Fatalf("got %s", got)
 	}
 	if !strings.Contains(f.lastEdit(), "Expirou") {
@@ -451,14 +448,14 @@ func TestApprovalTimesOut(t *testing.T) {
 
 func TestApprovalIgnoresAnotherUser(t *testing.T) {
 	a, _ := newApprovalHarness("y", 99, 50*time.Millisecond)
-	if got := elicit(a, withRequester(context.Background(), 1, 42, "", false)); got != "cancel" {
+	if got := ask(a, withRequester(context.Background(), 1, 42, "", false), "Restart <jellyfin>?"); got != tools.Unanswered {
 		t.Fatalf("another user's press decided it: %s", got)
 	}
 }
 
 func TestApprovalWithoutRequesterIsCancelled(t *testing.T) {
 	a, f := newApprovalHarness("y", 42, time.Second)
-	if got := elicit(a, context.Background()); got != "cancel" {
+	if got := ask(a, context.Background(), "Restart <jellyfin>?"); got != tools.Unanswered {
 		t.Fatalf("got %s", got)
 	}
 	if len(f.sent) != 0 {
@@ -468,7 +465,7 @@ func TestApprovalWithoutRequesterIsCancelled(t *testing.T) {
 
 func TestApprovalAnswerOnlyOnce(t *testing.T) {
 	a := NewApprovals(time.Second)
-	a.pending["abc"] = &pendingApproval{userID: 42, decision: make(chan string, 1)}
+	a.pending["abc"] = &pendingApproval{userID: 42, decision: make(chan tools.Decision, 1)}
 
 	if got := a.Answer(42, "ap:abc:y"); got != "Aprovado." {
 		t.Fatalf("first press: %s", got)
@@ -481,7 +478,7 @@ func TestApprovalAnswerOnlyOnce(t *testing.T) {
 	}
 }
 
-// Verbatim from internal/mcp/tool_radarr_add.go.
+// Verbatim from internal/tools/tool_radarr_add.go.
 const radarrAdd = "Add this movie to Radarr?\n\n" +
 	"    Inglourious Basterds (2009)   [tmdb 16869]\n" +
 	"    cover: https://image.tmdb.org/t/p/original/poster.jpg\n" +
@@ -539,10 +536,9 @@ func TestFormatApprovalOtherShapes(t *testing.T) {
 
 func TestApprovalSendsPoster(t *testing.T) {
 	a, f := newApprovalHarness("y", 42, time.Second)
-	res, _ := a.Elicit(withRequester(context.Background(), 1, 42, "", false),
-		&sdk.ElicitRequest{Params: &sdk.ElicitParams{Message: radarrAdd}})
-	if res.Action != "accept" {
-		t.Fatalf("got %s", res.Action)
+	got := ask(a, withRequester(context.Background(), 1, 42, "", false), radarrAdd)
+	if got != tools.Approved {
+		t.Fatalf("got %s", got)
 	}
 	if len(f.photos) != 1 || !strings.HasSuffix(f.photos[0], "poster.jpg") {
 		t.Fatalf("poster not sent: %v", f.photos)
@@ -558,10 +554,9 @@ func TestApprovalSendsPoster(t *testing.T) {
 func TestApprovalFallsBackToTextWithoutPoster(t *testing.T) {
 	a, f := newApprovalHarness("y", 42, time.Second)
 	f.noPhoto = true
-	res, _ := a.Elicit(withRequester(context.Background(), 1, 42, "", false),
-		&sdk.ElicitRequest{Params: &sdk.ElicitParams{Message: radarrAdd}})
-	if res.Action != "accept" || len(f.sent) != 1 {
-		t.Fatalf("got %s after %d messages", res.Action, len(f.sent))
+	got := ask(a, withRequester(context.Background(), 1, 42, "", false), radarrAdd)
+	if got != tools.Approved || len(f.sent) != 1 {
+		t.Fatalf("got %s after %d messages", got, len(f.sent))
 	}
 	if e := f.lastEdit(); strings.HasPrefix(e, "caption:") || !strings.Contains(e, "Aprovado") {
 		t.Errorf("text question not updated as text: %q", e)

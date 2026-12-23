@@ -1,14 +1,13 @@
 # Nautilus — the details
 
-An [MCP](https://modelcontextprotocol.io) server that exposes a Linux home server to an AI
-assistant — system health, Docker containers, Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr — and
-a Telegram bot that is a client of it. A single static Go binary each, speaking MCP over
-**Streamable HTTP**. To install the published image, see [INSTALL.md](INSTALL.md).
+A Telegram bot that puts a Linux home server in a chat — system health, Docker containers, Radarr,
+Sonarr, Prowlarr, Jellyfin and Bazarr — with Claude for questions in plain words. A single static
+Go binary. To install the published image, see [INSTALL.md](INSTALL.md).
 
 ## Tools
 
-**76 tools — an overview, a digest and seven families — and never all at once.** A default
-install registers 9; the rest appear only when the environment authorises them. Full specifications,
+**77 tools — an overview, a digest, seven families and one that reads reference documents — and
+never all at once.** A default install registers 10; the rest appear only when the environment authorises them. Full specifications,
 one page per family:
 
 | Family | Tools | Reference |
@@ -25,11 +24,9 @@ one page per family:
 
 What they are for, in one line each: [docs/tools/README.md](tools/README.md).
 
-It also exposes two surfaces that are not tools: **prompts**, which state the order to
-diagnose something in — *[triage](tools/PROMPTS.md#triage)* and
-*[why-no-download](tools/PROMPTS.md#why-no-download)* — and **resources**, which hold the
-reference data the tools accept: the [quality profiles and root
-folders](tools/RESOURCES.md) each `*arr` actually has, and
+Claude is given two more things: **[procedures](tools/PROCEDURES.md)**, which state the order to
+diagnose something in, and **[reference documents](tools/RESOURCES.md)**, which hold what the tools
+accept: the quality profiles and root folders each `*arr` actually has, and
 [what this install registered](tools/RESOURCES.md#nautilusserverconfiguration) along with the
 variable that would enable whatever it did not.
 
@@ -67,11 +64,10 @@ Radarr will not tell you:
 - **Go 1.26+** to build ([install](https://go.dev/dl/))
 - **Linux** for the intended target. It compiles and runs on macOS and Windows too, but the
   filtering heuristics (snap packages, Docker layers) and the CPU breakdown assume a Linux host.
-- **Node.js** only for the MCP Inspector (`make inspect`)
 - Or **Docker** alone, in place of Go — [docs/INSTALL.md](INSTALL.md)
 
 Docker access needs membership in the `docker` group. The read-only system tools need no
-elevation, and the server runs with the privileges of whoever launches it — normally the
+elevation, and the bot runs with the privileges of whoever launches it — normally the
 `User=` of [its systemd unit](#under-systemd), not root.
 
 ## Clone and build
@@ -82,17 +78,16 @@ cd Homelab-MCP
 make build
 ```
 
-That produces `bin/nautilus-server` and `bin/nautilus-bot`. Equivalent without `make`:
+That produces `bin/nautilus-bot`. Equivalent without `make`:
 
 ```sh
-go build -o bin/nautilus-server ./cmd/nautilus-server
 go build -o bin/nautilus-bot ./cmd/nautilus-bot
 ```
 
 ## Configuration
 
-Everything is environment variables, read **once, at startup** — restart the server (and the
-bot, for its own variables) after changing any of them.
+Everything is environment variables, read **once, at startup** — restart the bot after
+changing any of them.
 
 | Variable | Enables | Reference |
 | --- | --- | --- |
@@ -107,16 +102,15 @@ bot, for its own variables) after changing any of them.
 | `NAUTILUS_JELLYFIN_READONLY` | drops Jellyfin's seven writes | [docs/tools/JELLYFIN.md](tools/JELLYFIN.md#configuration) |
 | `SERVER_URL` + `BAZARR_API_KEY` | the whole Bazarr family | [docs/tools/BAZARR.md](tools/BAZARR.md#configuration) |
 | `NAUTILUS_BAZARR_READONLY` | drops Bazarr's five writes | [docs/tools/BAZARR.md](tools/BAZARR.md#configuration) |
-| `NAUTILUS_HTTP_ADDR` + `NAUTILUS_HTTP_TOKEN` | **required** — the address it listens on and the token it demands | [below](#running-it) |
-| `DOCKER_GID` | **required in Docker** — the host's `docker` group, which the server's container joins to reach the socket | [docs/INSTALL.md](INSTALL.md#the-env) |
-| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ALLOWED_USER_IDS` | the Telegram bot, a separate binary — read by it, not by the server | [docs/modules/telegram.md](modules/telegram.md#2-the-env) |
+| `DOCKER_GID` | **required in Docker** — the host's `docker` group, which the container joins to reach the socket | [docs/INSTALL.md](INSTALL.md#the-env) |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ALLOWED_USER_IDS` | **required** — the bot, and who may use it | [docs/modules/telegram.md](modules/telegram.md#2-the-env) |
 | `TELEGRAM_ADMIN_USER_IDS` | the bot's users who may also remove, stop, restart and reconfigure — the rest read and add | [docs/modules/telegram.md](modules/telegram.md#admins) |
 | `TELEGRAM_DAILY_BUDGET_USD` | the most a day of the bot's natural language may cost before it pauses until midnight | [docs/modules/telegram.md](modules/telegram.md#spending-cost-and-the-daily-budget) |
 | `TELEGRAM_DIGEST_AT` | when the bot sends the admins its daily digest — `17:00` unless set, `off` for never | [docs/modules/telegram.md](modules/telegram.md#the-daily-digest) |
 
 ### A `.env` file
 
-The simplest way to configure a server, and the only one that works the same on every machine
+The simplest way to configure it, and the only one that works the same on every machine
 with a clone: a `.env` at the root of the repo, read on startup.
 
 ```sh
@@ -137,50 +131,45 @@ Sonarr's 8989, Prowlarr's 9696, Jellyfin's 8096, Bazarr's 6767 — so keep it a 
 `make build` and run — no wrapper, no shell. The rules:
 
 - **Where it is looked for**, in order: next to the executable, then one directory above it
-  (`bin/nautilus-server` → the root of the repo), then the working directory. The cwd is last and cannot
+  (`bin/nautilus-bot` → the root of the repo), then the working directory. The cwd is last and cannot
   be relied on — a systemd unit without `WorkingDirectory=` runs with `/` — but it is what lets
-  `go run ./cmd/nautilus-server` from the repo root find the file, since `go run` builds the binary into
+  `go run ./cmd/nautilus-bot` from the repo root find the file, since `go run` builds the binary into
   a temporary directory.
 - **The environment always wins.** A variable already set is left alone, so a systemd
-  `EnvironmentFile` or `VAR=x ./bin/nautilus-server` still overrides the file. It is a fallback, not an authority.
+  `EnvironmentFile` or `VAR=x ./bin/nautilus-bot` still overrides the file. It is a fallback, not an authority.
 - **Syntax**: `KEY=VALUE`, one per line, parsed by
   [`joho/godotenv`](https://github.com/joho/godotenv). `#` comments, blank lines and a leading
   `export` are fine. Only the first `=` splits, so a base64 key ending in `=` survives. Quote a
   value to protect spaces or a `#`. **A `$` is expanded**, so single-quote any secret containing
   one — `KEY='a$b'`. Unquoted or in double quotes it is read as a variable reference and the
   value arrives truncated. A malformed line is an error quoting the text it choked on.
-- Finding no file at all is not an error — most installs configure the server another way.
+- Finding no file at all is not an error — the variables may come from the environment.
 
 Prefer a wrapper? The same file is valid shell:
 
 ```sh
 #!/bin/sh
 set -a; . /home/ubuntu/repos/Homelab-MCP/.env; set +a
-exec /home/ubuntu/repos/Homelab-MCP/bin/nautilus-server
+exec /home/ubuntu/repos/Homelab-MCP/bin/nautilus-bot
 ```
 
 **What to avoid is the `VAR=value command` prefix for an API key.** The whole command line is
 world-readable through `/proc`, so `ps aux` on that machine shows it to any local user. A
 container allowlist is not a secret and is fine there; a key is not. For the same reason, keep
-the `.env` itself `chmod 600` — the server does not check the permissions for you.
-
-> ⚠️ **An `env` block in your client's config does not reach this server.** The client speaks
-> HTTP to a process that was already running, with its own environment — nothing is handed over
-> at connect time. Configure the **machine being monitored**: a `.env` in its clone, or a
-> systemd `EnvironmentFile`.
+the `.env` itself `chmod 600` — the bot does not check the permissions for you.
 
 ### Checking whether it took
 
-The server states what it registered on startup, on stderr — `journalctl -u nautilus-mcp` for a
-systemd install:
+The bot states what it registered on startup, on stderr — `make logs` in Docker,
+`journalctl -u nautilus-bot` for a systemd install:
 
 ```
-[nautilus-mcp] radarr at http://localhost:7878: read and write
-[nautilus-mcp] sonarr at http://localhost:8989: read and write
-[nautilus-mcp] jellyfin at http://localhost:8096: read and write
-[nautilus-mcp] bazarr at http://localhost:6767: read and write
-[nautilus-mcp] prowlarr at http://localhost:9696: read and write
-[nautilus-mcp] MCP server running on transport streamable http at http://100.101.102.103:3000/mcp
+[nautilus-bot] radarr at http://localhost:7878: read and write
+[nautilus-bot] sonarr at http://localhost:8989: read and write
+[nautilus-bot] jellyfin at http://localhost:8096: read and write
+[nautilus-bot] bazarr at http://localhost:6767: read and write
+[nautilus-bot] prowlarr at http://localhost:9696: read and write
+[nautilus-bot] telegram bot running for 1 user(s), 1 of them admin, with 75 tools: …
 ```
 
 A service missing from those lines was not configured, and its tools were never registered. If
@@ -189,7 +178,7 @@ the assistant says it has no way to act on something, that is why: it is telling
 The `.env` itself is read silently. Only a failure to read one is logged, and it is not fatal:
 
 ```
-[nautilus-mcp] env file: /home/ubuntu/repos/Homelab-MCP/.env: unexpected character "\n" in variable name near "BROKEN LINE" — continuing without it
+[nautilus-bot] env file: /home/ubuntu/repos/Homelab-MCP/.env: unexpected character "\n" in variable name near "BROKEN LINE" — continuing without it
 ```
 
 So a file that seems to have had no effect is either off the search path, or holds a variable
@@ -198,7 +187,7 @@ service lines above against the `.env` you expected to be read.
 
 ## Approving actions
 
-Thirty-five tools change something, and thirty-four of them do not act on the first call. They
+Thirty-five tools change something, and thirty-four of them stop before acting. They
 describe the operation, wait for a decision, and bind the approval to that exact operation with a
 fingerprint — so approving `ls /config` cannot execute `rm -rf /config`, approving one
 film cannot add another, and approving a search of season 3 cannot search all nine seasons.
@@ -206,29 +195,21 @@ film cannot add another, and approving a search of season 3 cannot search all ni
 The exception is `bazarr_library_sync`, which only runs now the copy of Radarr's or Sonarr's
 library that Bazarr makes on its own schedule anyway.
 
-The server asks, not the client. The request reaches the user through MCP elicitation, showing
-the exact operation, per command: the [Telegram bot](#on-telegram) turns it into a message with
-**Aprovar** / **Recusar** buttons, and Claude Code (since 2.1.76) shows it in the terminal.
-Setting a tool to always-allow in a client does not bypass it.
-
-A client that cannot show that request is refused, and no setting changes that: a client's own
-approval prompt is per-tool rather than per-command, and one set to always-allow stops asking.
-The Docker allowlist holds in every case.
+The question arrives in the chat as a message with **Aprovar** / **Recusar** buttons, showing the
+exact operation. No answer in two minutes counts as no, and no setting skips it. The Docker
+allowlist holds whatever anyone approves.
 
 The mechanism, and what the fingerprint does and does not protect:
 [docs/ARCHITECTURE.md §3](ARCHITECTURE.md#3-waiting-for-a-user-response).
 
 ## On Telegram
 
-`bin/nautilus-bot` is a second binary that puts the server in a Telegram chat: `/status`,
-`/disk`, `/queue` and the rest call their tool directly, and
-anything else — *"why hasn't Dune downloaded?"* — goes to Claude with every tool the server
-registered. It is an MCP client like
-any other, so approvals still come from the server, per command: they arrive as a message with
-**Aprovar** / **Recusar** buttons. Long polling, so it needs no inbound port.
+`/status`, `/disk`, `/queue` and the rest call their tool directly, and anything else — *"why
+hasn't Dune downloaded?"* — goes to Claude with every tool this install has. Long polling, so it
+needs no inbound port.
 
 ```sh
-# added to the same .env
+# .env
 TELEGRAM_BOT_TOKEN=123456:ABC...      # from @BotFather
 TELEGRAM_ALLOWED_USER_IDS=11111111    # numeric ids; everyone else is ignored
 TELEGRAM_ADMIN_USER_IDS=11111111      # only these may remove, restart or reconfigure
@@ -240,158 +221,42 @@ Setup, systemd unit, and how the approval buttons are bound to the person who as
 
 ## Running it
 
-The server speaks MCP over **Streamable HTTP** and logs to **stderr** with the `[nautilus-mcp]`
-prefix. It is a long-lived process: one of it serves every client that can reach the address,
-so it is started by a service manager, never by a client.
-
-Two variables are required, and it refuses to start without either:
+One long-lived process, which logs to **stderr** and shuts down cleanly on `Ctrl+C` (SIGINT) and
+on SIGTERM. Run only one per bot token: Telegram answers a second with `409 Conflict`.
 
 ```sh
-# .env, on the machine being monitored
-NAUTILUS_HTTP_ADDR=100.101.102.103:3000   # this host's tailscale address
-NAUTILUS_HTTP_TOKEN=<openssl rand -hex 32>
+./bin/nautilus-bot
+make dev            # built from source, with the services' writes off; WRITE=1 turns them on
 ```
-
-```sh
-./bin/nautilus-server
-# [nautilus-mcp] MCP server running on transport streamable http at http://100.101.102.103:3000/mcp
-```
-
-**Write the host part explicitly.** A bare `:3000` binds every interface the machine has,
-including the one facing your LAN; the server says so at startup when you do.
-
-Every request must carry `Authorization: Bearer <token>`, and anything else gets a 401 without
-reaching a tool. The token is not optional and there is no flag that makes it optional. A
-private bind address is not authentication: it is a bet that nothing hostile is on that
-network, and a tailnet holds every device of every user your ACLs admit, plus whatever runs on
-this host.
-
-It shuts down cleanly on `Ctrl+C` (SIGINT) and on SIGTERM, so it behaves under systemd.
 
 ### In Docker
 
-One image holds the server and the bot, and `compose.yml` runs it twice — once as each — from the
-same `.env`, plus `DOCKER_GID`:
+`compose.yml` runs it from the same `.env`, plus `DOCKER_GID`:
 
 ```sh
 cp .env.example .env && chmod 600 .env   # or the .env you already have
 make up                                  # docker compose up -d --build
-make logs-mcp                            # make logs-bot for the bot
+make logs
 ```
 
-The server's container is given the host — its network and processes, its filesystems read-only,
+The container is given the host — its network and processes, its filesystems read-only,
 the Docker socket and the system bus — so every tool answers about the machine, not the
 container, and the `.env` reads as it does outside Docker. What each mount is for, the image on
-Docker Hub and moving from the units below: [docs/INSTALL.md](INSTALL.md).
+Docker Hub and moving from the unit below: [docs/INSTALL.md](INSTALL.md).
 
 ### Under systemd
 
-Nothing execs this binary, so something has to keep it alive across logout and reboot. Run it
-in a terminal and it dies with your SSH session:
-
-```ini
-# /etc/systemd/system/nautilus-mcp.service
-[Unit]
-Description=Nautilus MCP server
-After=network-online.target tailscaled.service
-Wants=network-online.target
-
-[Service]
-ExecStart=/home/ubuntu/repos/Homelab-MCP/bin/nautilus-server
-User=ubuntu
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```sh
-sudo systemctl daemon-reload && sudo systemctl enable --now nautilus-mcp
-journalctl -u nautilus-mcp -f
-```
-
-No `EnvironmentFile` is needed: the binary finds the `.env` itself, next to the executable and
-one directory above it. That also avoids the differences between systemd's parser and
+The unit, and what each line is for: [docs/modules/telegram.md](modules/telegram.md#3-systemd). No
+`EnvironmentFile` is needed: the binary finds the `.env` itself, next to the executable and one
+directory above it. That also avoids the differences between systemd's parser and
 [this one](#a-env-file). The `User=` must be in the `docker` group for the container tools.
 
-Binding a tailscale address races with `tailscaled` on boot, and the bind fails with
-`can't assign requested address` until the interface exists. `Restart=always` rides it out — a
-failed start or two right after a reboot is expected. Binding `127.0.0.1` behind
-[`tailscale serve`](#behind-tailscale) avoids the race entirely.
-
-To update: `git pull && make build && sudo systemctl restart nautilus-mcp`. Clients need no
-attention, because there is no session for a restart to invalidate.
-
-#### It is sessionless, and that needs a current client
-
-Revision **2026-07-28** of the MCP spec removed protocol-level sessions, the GET stream and
-server-to-client requests. Client identity and capabilities now ride in the `_meta` of every
-request, and the server asks the user for input by returning `inputRequests` for the client to
-retry — which is how the [confirmation round trip](#approving-actions) here already worked, so
-it needs nothing a session would hold.
-
-The HTTP transport implements that revision and only that one. This is not a setting: the SDK
-rejects a `2026-07-28` request outright on a server that keeps sessions, so serving the current
-protocol and keeping sessions are mutually exclusive, and there is no switch for the other side.
-Restarting the process invalidates nothing, since there is no session id for a client to lose.
-
-A client on an older protocol still connects, and every read-only tool answers it. What it
-cannot do is the [thirty-four writes that ask first](#approving-actions): it declares its capabilities once, in
-`initialize`, and a sessionless server keeps nothing from that — so the server cannot tell
-whether it could be shown a confirmation, and it does not act without one. It refuses with
-`this client ("") cannot show a confirmation coming from the server`, where the empty name is
-itself the symptom.
-
-Note also that there is no connect-time line in the log to consult: it belonged to the old
-handshake, which a sessionless server never performs. The refusal above is the whole signal.
-
-#### Behind Tailscale
-
-Binding to the tailnet address, as above, is already enough: the port exists only inside your
-tailnet, and nothing on your LAN or the internet can route to it. Restrict it further with a
-Tailscale ACL — device authentication is not user authorisation, which is the other reason the
-bearer token is required.
-
-For a real TLS certificate and a name instead of an IP, bind loopback and put `tailscale serve`
-in front:
-
-```sh
-# NAUTILUS_HTTP_ADDR=127.0.0.1:8080
-tailscale serve --bg --https=443 --set-path=/mcp http://127.0.0.1:8080/mcp
-```
-
-That gives you `https://homelab.your-tailnet.ts.net/mcp`, reachable from your tailnet only, with
-the `Authorization` header passed straight through. Never `tailscale funnel` — that publishes
-these tools to the open internet.
-
-#### With the MCP Inspector
-
-The fastest way to see it working, no client configuration needed:
-
-```sh
-make inspect        # or: make inspect-open, which opens the browser for you
-```
-
-It starts with nothing to spawn — this server is connected to, not exec'd. Pick **Streamable
-HTTP** in the UI, paste the URL from the startup line, and add an `Authorization` header with
-`Bearer <token>`.
-
-#### Pointing clients at it
-
-The [Telegram bot](#on-telegram) is the client this runs with: it reads the same `.env` and finds
-the server from `NAUTILUS_HTTP_ADDR` on its own. **Claude Code**, or any other client that
-speaks HTTP natively, can be pointed at it too:
-
-```sh
-claude mcp add --transport http nautilus https://homelab.your-tailnet.ts.net/mcp \
-  --header "Authorization: Bearer $NAUTILUS_HTTP_TOKEN"
-```
+To update: `git pull && make build && sudo systemctl restart nautilus-bot`.
 
 ## Documentation
 
 ```
-docs/tools/            the specification — what each tool, prompt and resource takes and answers
+docs/tools/            the specification — what each tool, procedure and resource takes and answers
 docs/modules/          the design — how each integration is built, and why
 docs/ARCHITECTURE.md   the shape both of those sit in
 ```
@@ -399,22 +264,21 @@ docs/ARCHITECTURE.md   the shape both of those sit in
 | | |
 | --- | --- |
 | [docs/tools/README.md](tools/README.md) | the tool index, the overview tool, and the conventions every tool shares |
-| [docs/tools/PROMPTS.md](tools/PROMPTS.md) · [docs/tools/RESOURCES.md](tools/RESOURCES.md) | the two surfaces that are not tools |
+| [docs/tools/PROCEDURES.md](tools/PROCEDURES.md) · [docs/tools/RESOURCES.md](tools/RESOURCES.md) | the order to diagnose in, and the values the tools accept |
 | [docs/tools/SYSTEM.md](tools/SYSTEM.md) · [docs/tools/DOCKER.md](tools/DOCKER.md) · [docs/tools/RADARR.md](tools/RADARR.md) · [docs/tools/SONARR.md](tools/SONARR.md) · [docs/tools/JELLYFIN.md](tools/JELLYFIN.md) · [docs/tools/BAZARR.md](tools/BAZARR.md) · [docs/tools/PROWLARR.md](tools/PROWLARR.md) | per-family reference |
-| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | layering, tool registration, the confirmation round trip, the fingerprint |
-| [docs/INSTALL.md](INSTALL.md) | running both in Docker: the image, what the server's container is given and why, health |
+| [docs/ARCHITECTURE.md](ARCHITECTURE.md) | layering, tool registration, approvals, the fingerprint |
+| [docs/INSTALL.md](INSTALL.md) | running it in Docker: the image, what the container is given and why, health |
 | [docs/modules/](modules/) | one page per integration: [system](modules/system.md), [docker](modules/docker.md), [radarr](modules/radarr.md), [sonarr](modules/sonarr.md), [jellyfin](modules/jellyfin.md), [bazarr](modules/bazarr.md), [prowlarr](modules/prowlarr.md), [telegram](modules/telegram.md) |
 
 ## Project layout
 
 ```
-cmd/nautilus-server/ entrypoint: .env loading, signal handling, serving
-cmd/nautilus-bot/    entrypoint for the Telegram bot
+cmd/nautilus-bot/    entrypoint: .env loading, signal handling
 internal/dotenv/     reads a .env into the environment before anything is registered
-internal/mcp/        MCP layer — tool registration, schemas, text rendering, confirmation,
-                     prompts, resources, and the HTTP transport with its bearer auth
+internal/tools/      what the bot can do — tool registration, schemas, text rendering, approval,
+                     procedures and resources
 internal/overview/   every cheap check at once, composed from the collectors below
-internal/system/     collection layer — gopsutil calls, no MCP types
+internal/system/     collection layer — gopsutil calls
 internal/services/   systemd units, over systemctl
 internal/containers/ docker, over the Engine API on the unix socket
 internal/radarr/     radarr, over its v3 HTTP API
@@ -422,11 +286,11 @@ internal/sonarr/     sonarr, over its v3 HTTP API
 internal/jellyfin/   jellyfin, over its HTTP API
 internal/bazarr/     bazarr, over its HTTP API
 internal/prowlarr/   prowlarr, over its v1 HTTP API
-internal/telegram/   the Telegram bot — an MCP client of the server, with Claude for plain words
+internal/telegram/   the chat — commands, Claude for plain words, approval buttons, the daily digest
 ```
 
-The split is deliberate: the collectors know nothing about MCP, so they stay testable and
-reusable, and `internal/mcp` owns everything the model sees — tool descriptions, JSON schemas
+The split is deliberate: the collectors know nothing about tools or Telegram, so they stay testable
+and reusable, and `internal/tools` owns everything the model sees — tool descriptions, JSON schemas
 and the rendered tables.
 
 ```sh
@@ -467,13 +331,15 @@ search that never returns the download link carrying Prowlarr's key, and an add 
 credentials are masked in the confirmation and sent byte for byte.
 
 It also covers the surfaces added around those: the overview, including that a service being
-down does not withhold the checks that worked, and — over the SDK's in-memory transport, so
-what is asserted is what a client sees — that the prompts and resources appear only where the
-tools they name were registered.
+down does not withhold the checks that worked, and `internal/tools`: that only an explicit yes
+acts, that an approval does not cover what changed while it was open, that arguments are
+validated, and that procedures and resources appear only where the tools they name do.
 
 ## Built with
 
-- [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) — MCP protocol
+- [go-telegram/bot](https://github.com/go-telegram/bot) — Telegram
+- [anthropics/anthropic-sdk-go](https://github.com/anthropics/anthropic-sdk-go) — Claude
+- [google/jsonschema-go](https://github.com/google/jsonschema-go) — tool schemas and their validation
 - [shirou/gopsutil](https://github.com/shirou/gopsutil) — system metrics
 
 ## Contributions

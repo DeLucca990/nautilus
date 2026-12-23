@@ -55,9 +55,8 @@ Beyond what `docker ps` shows:
   plus 11 restarts in the last minute is a crash loop, not a healthy container.
 
 The `PORTS` column lists only **published** mappings — the ones that actually
-reach the container from the host. Merely exposed ports appear in the JSON with
-no `host_port` but are left out of the table, where `docker ps` lists them in a
-way that reads as reachable. IPv4 and IPv6 bindings of one mapping are collapsed.
+reach the container from the host. Merely exposed ports are
+left out, where `docker ps` lists them in a way that reads as reachable. IPv4 and IPv6 bindings of one mapping are collapsed.
 
 ---
 
@@ -94,15 +93,9 @@ approval to the exact operation. The full reasoning is in
 `NAUTILUS_ALLOW_CONTAINER_NAMES` is a comma-separated list of container names
 — the `NAMES` column of `docker ps`, not the image and not the id:
 
-```json
-{
-  "mcpServers": {
-    "nautilus": {
-      "command": "/absolute/path/to/Homelab-MCP/bin/nautilus-server",
-      "env": { "NAUTILUS_ALLOW_CONTAINER_NAMES": "jellyfin,sonarr" }
-    }
-  }
-}
+```sh
+# .env
+NAUTILUS_ALLOW_CONTAINER_NAMES=jellyfin,sonarr
 ```
 
 One list covers both tools: a shell inside a container already carries the power
@@ -110,13 +103,8 @@ to take that container down, so "may run commands in X" and "may restart X" are
 not meaningfully separable grants.
 
 With the variable unset neither tool is **registered at all**. Nothing the model
-or the client does can widen the list, and **it is read once, at startup** —
-restart your MCP client after changing it.
-
-> ⚠️ **Running over SSH? The `env` block above does not reach the server.** It
-> sets variables for the local `ssh` process, and SSH does not forward arbitrary
-> variables. Put them in the remote command instead, or use a `.env` on the
-> remote machine — see the [DETAILS](../DETAILS.md#configuration).
+or anyone in the chat does can widen the list, and **it is read once, at startup** —
+restart the bot after changing it.
 
 ### `docker_container_exec`
 

@@ -174,8 +174,8 @@ func isInteresting(c Container) bool {
 	return severity(c) <= 6
 }
 
-// Built here rather than in the renderer so a client reading only
-// structuredContent sees them too.
+// Built here rather than in the renderer so that
+// the overview sees them too.
 func buildWarnings(cs []Container) []string {
 	var out []string
 	for _, c := range cs {

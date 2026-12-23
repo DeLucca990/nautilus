@@ -1,10 +1,10 @@
 # Resources
 
-Eight of them, all `text/markdown`, all read-only. Where a tool measures the
+Eight of them, all Markdown, all read-only. Where a tool measures the
 machine, a resource holds **reference data**: small, stable, and the answer to a
 question rather than a reading.
 
-| URI | Holds | Registered |
+| URI | Holds | Included |
 | --- | --- | --- |
 | `nautilus://server/configuration` | what this install registered, and the variable that would enable what it did not | always |
 | `nautilus://radarr/quality-profiles` | the profile names `radarr_movie_add` accepts | with Radarr |
@@ -15,17 +15,17 @@ question rather than a reading.
 | `nautilus://prowlarr/sync-profiles` | the sync profiles and tags the Prowlarr writes accept, and which app each tag routes indexers to | with Prowlarr |
 | `nautilus://bazarr/language-profiles` | the profiles `bazarr_language_profile_set` accepts, with their languages, and the language codes the subtitle tools take | with Bazarr |
 
-A client reads them with `resources/read`; most also let you attach one to a
-conversation directly. The Telegram bot reads them through a tool of its own,
-`nautilus_resource_read` ([details](../modules/telegram.md#plain-words)).
+Claude reads them through one tool, `nautilus_resource_read`, whose description
+lists the ones this install has and whose only argument is the URI. The other
+tools' descriptions point at them by that URI.
 
-## Why these are not tools
+## Why these are not a tool each
 
 **The profiles and folders are the values the add tools accept.** Today the only
 way to discover them is to guess a name and read the refusal, which lists them —
-a round trip whose successful case is an error. They change roughly never, so a
-resource is the right shape: attach it once and every add afterwards has the
-names in front of it.
+a round trip whose successful case is an error. Reading the list first is one call
+that works, and eight documents behind one tool cost one entry in a tool list that
+starts every prompt.
 
 **The configuration is the reason a tool is missing.** A server with no Radarr
 key registers no Radarr tools, and the only record of that is a line on stderr

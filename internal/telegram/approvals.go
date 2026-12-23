@@ -12,7 +12,8 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
 const callbackPrefix = "ap:"
@@ -34,7 +35,7 @@ type Approvals struct {
 
 type pendingApproval struct {
 	userID   int64
-	decision chan string
+	decision chan tools.Decision
 }
 
 func NewApprovals(timeout time.Duration) *Approvals {
@@ -43,8 +44,8 @@ func NewApprovals(timeout time.Duration) *Approvals {
 
 func (a *Approvals) SetMessenger(tg messenger) { a.tg = tg }
 
-// The elicitation arrives from inside the MCP SDK; the context is the only way
-// to know which chat and user it belongs to.
+// The question comes up from inside a tool, which knows nothing of Telegram; the
+// context is what says which chat and user it belongs to.
 type requester struct {
 	chatID int64
 	userID int64
@@ -58,22 +59,20 @@ func withRequester(ctx context.Context, chatID, userID int64, name string, admin
 	return context.WithValue(ctx, requesterKey{}, requester{chatID: chatID, userID: userID, name: name, admin: admin})
 }
 
-// Anything short of a button press returns "cancel", which the server treats as no.
-func (a *Approvals) Elicit(ctx context.Context, req *sdk.ElicitRequest) (*sdk.ElicitResult, error) {
+// Ask is a tools.Approver. Anything short of a button press is Unanswered,
+// which counts as no.
+func (a *Approvals) Ask(ctx context.Context, message string) (tools.Decision, error) {
 	r, ok := ctx.Value(requesterKey{}).(requester)
 	if !ok || a.tg == nil {
-		return &sdk.ElicitResult{Action: "cancel"}, nil
-	}
-	if req.Params.Mode != "" && req.Params.Mode != "form" {
-		return &sdk.ElicitResult{Action: "decline"}, nil
+		return tools.Unanswered, nil
 	}
 
 	id, err := newApprovalID()
 	if err != nil {
-		return nil, err
+		return tools.Unanswered, err
 	}
 
-	p := &pendingApproval{userID: r.userID, decision: make(chan string, 1)}
+	p := &pendingApproval{userID: r.userID, decision: make(chan tools.Decision, 1)}
 	a.mu.Lock()
 	a.pending[id] = p
 	a.mu.Unlock()
@@ -83,24 +82,27 @@ func (a *Approvals) Elicit(ctx context.Context, req *sdk.ElicitRequest) (*sdk.El
 		a.mu.Unlock()
 	}()
 
-	question := formatApproval(req.Params.Message)
+	question := formatApproval(message)
 	msg, isPhoto, err := a.ask(ctx, r.chatID, id, question)
 	if err != nil {
 		log.Printf("approval: could not ask chat %d: %v", r.chatID, err)
-		return &sdk.ElicitResult{Action: "cancel"}, nil
+		return tools.Unanswered, nil
 	}
 
-	var action, outcome string
+	var (
+		decision tools.Decision
+		outcome  string
+	)
 	select {
-	case action = <-p.decision:
-		outcome = map[string]string{"accept": "✅ Aprovado", "decline": "❌ Recusado"}[action]
+	case decision = <-p.decision:
+		outcome = map[tools.Decision]string{tools.Approved: "✅ Aprovado", tools.Declined: "❌ Recusado"}[decision]
 	case <-time.After(a.timeout):
-		action, outcome = "cancel", "⌛ Expirou sem resposta"
+		decision, outcome = tools.Unanswered, "⌛ Expirou sem resposta"
 	case <-ctx.Done():
-		action, outcome = "cancel", "⌛ Cancelado"
+		decision, outcome = tools.Unanswered, "⌛ Cancelado"
 	}
 
-	log.Printf("approval %s for %s: %s", id, who(r), action)
+	log.Printf("approval %s for %s: %s", id, who(r), decision)
 
 	// WithoutCancel so the buttons are removed even if the request was cancelled.
 	edited := question.html + "\n\n<b>" + outcome + "</b>"
@@ -118,7 +120,7 @@ func (a *Approvals) Elicit(ctx context.Context, req *sdk.ElicitRequest) (*sdk.El
 		log.Printf("approval %s: could not update the question: %v", id, err)
 	}
 
-	return &sdk.ElicitResult{Action: action}, nil
+	return decision, nil
 }
 
 const outcomeRoom = 32
@@ -176,10 +178,10 @@ func (a *Approvals) Answer(userID int64, data string) string {
 	}
 
 	if choice == "y" {
-		p.decision <- "accept"
+		p.decision <- tools.Approved
 		return "Aprovado."
 	}
-	p.decision <- "decline"
+	p.decision <- tools.Declined
 	return "Recusado."
 }
 

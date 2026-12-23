@@ -93,7 +93,7 @@ on disk and the movie is still missing from the library.
 
 Radarr sends timespans as `[d.]hh:mm:ss[.fff]`, which Go's duration parser does
 not read; `parseSpanSeconds` turns them into integers so the renderer can format
-them and `structuredContent` carries a number.
+them.
 
 ---
 
@@ -122,13 +122,14 @@ what reaches the request path either way.
 ## Adding: resolve first, act second
 
 `radarr.Plan` resolves the request and changes nothing; `radarr.Add` performs the
-one request that does. The split exists for the confirmation round trip: the
-handler plans on the first pass to build the message, and plans again on the
-retry to recompute the fingerprint.
+one request that does. The split exists for the confirmation: the handler
+plans once to build the message, and again after the approval to recompute the
+fingerprint.
 
 So the human approves **"Dune (2021) at UHD-2160p into /movies"**, not
-`tmdb_id: 438631`. A retry naming a different profile re-resolves to a different
-plan, fails the fingerprint check, and is refused. Verified end to end.
+`tmdb_id: 438631`. If the profile, the folder or the film behind the id changed
+while the question was open, the second plan differs, fails the fingerprint
+check, and is refused.
 
 `Plan` fills in the one default that has a right answer and refuses the rest
 rather than choosing:

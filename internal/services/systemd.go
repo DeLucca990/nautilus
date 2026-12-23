@@ -160,8 +160,8 @@ func needsAttention(u Unit) bool {
 	return severity(u) < 5
 }
 
-// Built here rather than in the renderer so a client reading only
-// structuredContent sees them too.
+// Built here rather than in the renderer so that
+// the overview sees them too.
 func buildWarnings(units []Unit) []string {
 	var out []string
 	for _, u := range units {

@@ -17,10 +17,11 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+
+	"github.com/DeLucca990/nautilus/internal/digest"
 )
 
 const (
-	digestTool   = "nautilus_daily_digest"
 	digestHours  = 24
 	digestBudget = 3 * time.Minute
 
@@ -39,74 +40,6 @@ const (
 	headlineRunes  = 280
 )
 
-type serverDigest struct {
-	Hours              int               `json:"hours"`
-	Attention          []digestFinding   `json:"attention"`
-	RebootedSecondsAgo uint64            `json:"rebooted_seconds_ago"`
-	Containers         []digestContainer `json:"containers"`
-	Imported           []digestDownload  `json:"imported"`
-	Failed             []digestDownload  `json:"failed"`
-	Late               []digestRelease   `json:"late"`
-	Upcoming           []digestRelease   `json:"upcoming"`
-	Playback           *digestPlayback   `json:"playback"`
-	Totals             digestTotals      `json:"totals"`
-	Truncated          []string          `json:"truncated"`
-	Errors             []string          `json:"errors"`
-}
-
-type digestFinding struct {
-	Area    string `json:"area"`
-	Warning string `json:"warning"`
-}
-
-type digestContainer struct {
-	Container  string `json:"container"`
-	Event      string `json:"event"`
-	SecondsAgo uint64 `json:"seconds_ago"`
-	OOMKilled  bool   `json:"oom_killed"`
-	ExitCode   int    `json:"exit_code"`
-}
-
-type digestDownload struct {
-	Service    string `json:"service"`
-	Title      string `json:"title"`
-	Episode    string `json:"episode"`
-	Quality    string `json:"quality"`
-	Detail     string `json:"detail"`
-	SecondsAgo uint64 `json:"seconds_ago"`
-}
-
-type digestRelease struct {
-	Service string `json:"service"`
-	Title   string `json:"title"`
-	Episode string `json:"episode"`
-	Kind    string `json:"kind"`
-	Due     string `json:"due"`
-}
-
-type digestPlayback struct {
-	Plays              int      `json:"plays"`
-	Watched            []string `json:"watched"`
-	FailedLogins       int      `json:"failed_logins"`
-	FailedLoginEntries []string `json:"failed_login_entries"`
-	Problems           []string `json:"problems"`
-}
-
-type digestTotals struct {
-	Disks                  []digestDisk   `json:"disks"`
-	ContainerRestarts      map[string]int `json:"container_restarts"`
-	WantedMovieSubtitles   *int           `json:"wanted_movie_subtitles"`
-	WantedEpisodeSubtitles *int           `json:"wanted_episode_subtitles"`
-	FailingIndexers        *int           `json:"failing_indexers"`
-}
-
-type digestDisk struct {
-	Mountpoint  string  `json:"mountpoint"`
-	UsedBytes   uint64  `json:"used_bytes"`
-	TotalBytes  uint64  `json:"total_bytes"`
-	UsedPercent float64 `json:"used_percent"`
-}
-
 // --- the file the totals are kept in --------------------------------------------
 
 type digestState struct {
@@ -115,8 +48,8 @@ type digestState struct {
 }
 
 type digestSnapshot struct {
-	At     time.Time    `json:"at"`
-	Totals digestTotals `json:"totals"`
+	At     time.Time     `json:"at"`
+	Totals digest.Totals `json:"totals"`
 }
 
 func loadDigestState(path string) (digestState, error) {
@@ -157,7 +90,7 @@ func (s digestState) save(path string) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-func (s *digestState) record(at time.Time, t digestTotals) {
+func (s *digestState) record(at time.Time, t digest.Totals) {
 	s.Snapshots = append(s.Snapshots, digestSnapshot{At: at, Totals: t})
 	if extra := len(s.Snapshots) - keepSnapshots; extra > 0 {
 		s.Snapshots = s.Snapshots[extra:]
@@ -222,11 +155,7 @@ func (b *Bot) sendDigest(ctx context.Context, chats []int64, scheduled bool) {
 	}
 
 	now := time.Now()
-	text, totals, err := b.digestText(ctx, state, now)
-	if err != nil {
-		log.Printf("daily digest: %v", err)
-		text = "⚠️ Não consegui montar o resumo diário: " + escape(err.Error())
-	}
+	text, totals := b.digestText(ctx, state, now)
 	for _, chat := range chats {
 		b.sendReply(ctx, chat, text)
 	}
@@ -236,27 +165,14 @@ func (b *Bot) sendDigest(ctx context.Context, chats []int64, scheduled bool) {
 		return
 	}
 	state.LastScheduled = now
-	if totals != nil {
-		state.record(now, *totals)
-	}
+	state.record(now, totals)
 	if err := state.save(b.cfg.DigestStatePath); err != nil {
 		log.Printf("daily digest: tomorrow's will not compare with today's: %v", err)
 	}
 }
 
-func (b *Bot) digestText(ctx context.Context, state digestState, now time.Time) (string, *digestTotals, error) {
-	tool, err := b.mcp.Tool(ctx, digestTool)
-	if err != nil {
-		return "", nil, err
-	}
-	if tool == nil {
-		return "", nil, fmt.Errorf("o servidor não tem %s — ele precisa ser atualizado", digestTool)
-	}
-
-	var d serverDigest
-	if err := b.mcp.CallInto(ctx, digestTool, map[string]any{"hours": digestHours}, &d); err != nil {
-		return "", nil, err
-	}
+func (b *Bot) digestText(ctx context.Context, state digestState, now time.Time) (string, digest.Totals) {
+	d := b.digest(ctx, digestHours)
 
 	body := renderDigest(d, state, now)
 	headline := ""
@@ -265,6 +181,7 @@ func (b *Bot) digestText(ctx context.Context, state digestState, now time.Time) 
 			spent, b.cfg.DailyBudget)
 	} else if b.headliner != nil {
 		var used spend
+		var err error
 		headline, used, err = b.headliner.headline(ctx, plainText(parseHTML(body)))
 		label := "manchete"
 		if err != nil {
@@ -276,7 +193,7 @@ func (b *Bot) digestText(ctx context.Context, state digestState, now time.Time) 
 			body += "\n\n" + usageLine(used, label)
 		}
 	}
-	return digestMessage(now, headline, body), &d.Totals, nil
+	return digestMessage(now, headline, body), d.Totals
 }
 
 var weekdays = [...]string{"domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"}
@@ -289,7 +206,7 @@ func digestMessage(now time.Time, headline, body string) string {
 	return text + "\n\n" + body
 }
 
-func renderDigest(d serverDigest, state digestState, now time.Time) string {
+func renderDigest(d digest.Digest, state digestState, now time.Time) string {
 	prev := state.previous(now)
 	since := ""
 	if prev != nil {
@@ -405,7 +322,7 @@ func renderDigest(d serverDigest, state digestState, now time.Time) string {
 	return strings.Join(sections, "\n\n")
 }
 
-func containerLine(c digestContainer, prev *digestSnapshot) string {
+func containerLine(c digest.ContainerEvent, prev *digestSnapshot) string {
 	line := "<code>" + escape(c.Container) + "</code> "
 	switch c.Event {
 	case "recreated":
@@ -421,7 +338,7 @@ func containerLine(c digestContainer, prev *digestSnapshot) string {
 	return line
 }
 
-func downloadLines(ds []digestDownload, withDetail bool) []string {
+func downloadLines(ds []digest.Download, withDetail bool) []string {
 	var (
 		lines  []string
 		series = map[string]int{}
@@ -452,7 +369,7 @@ func downloadLines(ds []digestDownload, withDetail bool) []string {
 	return lines
 }
 
-func releaseLine(r digestRelease, verb string, now time.Time) string {
+func releaseLine(r digest.Release, verb string, now time.Time) string {
 	line := escape(r.Title)
 	if r.Episode != "" {
 		line += " " + escape(r.Episode)
@@ -502,7 +419,7 @@ func dayLabel(t, now time.Time) string {
 	return t.Format("02/01")
 }
 
-func diskLines(disks []digestDisk, state digestState, prev *digestSnapshot, since string, now time.Time) []string {
+func diskLines(disks []digest.Disk, state digestState, prev *digestSnapshot, since string, now time.Time) []string {
 	var lines []string
 	for _, d := range disks {
 		line := fmt.Sprintf("• <code>%s</code> %.0f%%", escape(d.Mountpoint), d.UsedPercent)
@@ -537,16 +454,16 @@ func diskLines(disks []digestDisk, state digestState, prev *digestSnapshot, sinc
 	return lines
 }
 
-func findDisk(disks []digestDisk, mountpoint string) (digestDisk, bool) {
+func findDisk(disks []digest.Disk, mountpoint string) (digest.Disk, bool) {
 	for _, d := range disks {
 		if d.Mountpoint == mountpoint {
 			return d, true
 		}
 	}
-	return digestDisk{}, false
+	return digest.Disk{}, false
 }
 
-func daysToFull(d digestDisk, state digestState, now time.Time) (int, bool) {
+func daysToFull(d digest.Disk, state digestState, now time.Time) (int, bool) {
 	for _, s := range state.Snapshots {
 		span := now.Sub(s.At)
 		if span > trendWindow {
