@@ -270,7 +270,7 @@ func (b *Bot) ask(ctx context.Context, chatID, userID int64, name, text string) 
 		}
 		b.sendHTML(ctx, chatID, message)
 	default:
-		b.sendReply(ctx, chatID, answer+"\n\n"+usageLine(used, ""))
+		b.sendReply(ctx, chatID, markdownToHTML(answer)+"\n\n"+usageLine(used, ""))
 	}
 }
 

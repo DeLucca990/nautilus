@@ -283,7 +283,8 @@ diagnose in.
   re-served by another model within the same call.
 
 Replies are Telegram HTML, but never sent as Claude wrote them: they are read
-into the tags Telegram supports and written back out balanced. Anything else
+into the tags Telegram supports and written back out balanced. Markdown that
+slips in — `**bold**`, headings, backticks — is converted first. Anything else
 that looks like markup — a stray `<`, a `</parameter>` — arrives as visible
 text instead of getting the whole message rejected. A reply split across
 messages closes its open tags at each cut and reopens them in the next, so a
