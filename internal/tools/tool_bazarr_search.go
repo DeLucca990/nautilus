@@ -9,14 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR SUBTITLE SEARCH TOOL
-//
-// The Search button of Bazarr's own UI. It is a write because it ends in a
-// file: whatever the best match is gets written next to the video, replacing
-// one already there in the same language. And it has a scale the id does not
-// show — a series is every episode lacking something — so the confirmation
-// states it.
-
 type bazarrSearchInput struct {
 	RadarrID  int `json:"radarr_id,omitempty" jsonschema:"a movie, by Radarr's own id — the 'id' radarr_library_status returns, not the TMDB id"`
 	SeriesID  int `json:"series_id,omitempty" jsonschema:"a whole series, by Sonarr's own id: searches every episode for whatever its profile says it is missing. Cannot be combined with 'language'"`

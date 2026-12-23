@@ -9,11 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// DIGEST TOOL
-//
-// The overview over a window of time: what happened since the last look. A
-// daily report is built on it, but so is any "how was the night?".
-
 type digestInput struct {
 	Hours int `json:"hours,omitempty" jsonschema:"how far back to look; default 24, maximum 168"`
 }

@@ -8,13 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR MISSING EPISODES TOOL
-//
-// The tool with no Radarr counterpart, because a movie has nothing below it. A
-// series is missing three episodes out of ninety and the series view stops
-// there; this is which three, when they aired, and whether anything has ever
-// gone looking for them. Read-only.
-
 type sonarrMissingInput struct {
 	SeriesID int `json:"series_id,omitempty" jsonschema:"restrict to one series, from sonarr_library_status. Omit it to ask about the whole library, which answers with the most recently aired missing episodes first"`
 	Limit    int `json:"limit,omitempty" jsonschema:"how many episodes to return; default 25, maximum 200. The total is always reported, whatever this is set to"`

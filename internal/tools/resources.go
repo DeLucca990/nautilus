@@ -18,16 +18,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// Resources are the reference data — small, stable, and the answer to a
-// question rather than a measurement of the machine.
-//
-// Two of them exist because a tool call is the wrong shape for what they hold.
-// The quality profiles and root folders are the values the add tools accept:
-// today the only way to discover them is to guess one and read the refusal,
-// which names them. And the configuration resource is the reason a tool is
-// missing — a server that has no Radarr key registers no Radarr tools, and the
-// only record of that is a line on stderr the model will never see, so the
-// assistant can only say "I have no way to do that" without ever knowing why.
+// Resources hold what the tools accept (profiles, folders) and why a tool is
+// missing: without them a model could only guess a name and read the refusal.
 
 const (
 	resourceConfiguration     = "nautilus://server/configuration"
@@ -138,8 +130,6 @@ func resources() []resource {
 
 	return out
 }
-
-// --- the configuration ------------------------------------------------------
 
 func handleConfigurationResource(ctx context.Context) (string, error) {
 	var b strings.Builder
@@ -365,8 +355,6 @@ func arrBaseURL(fn func() (string, error)) string {
 	return "`" + url + "`"
 }
 
-// --- quality profiles and root folders --------------------------------------
-
 func handleRadarrProfilesResource(ctx context.Context) (string, error) {
 	profiles, err := radarr.GetQualityProfiles(ctx)
 	if err != nil {
@@ -415,8 +403,6 @@ func handleSonarrFoldersResource(ctx context.Context) (string, error) {
 	return renderFolders("Sonarr", "sonarr_series_add", rows), nil
 }
 
-// The two services return the same shapes through different types, so the
-// rendering is written once against these.
 type profileRow struct {
 	ID   int
 	Name string
@@ -506,8 +492,6 @@ func hasProfile(rows []profileRow, name string) bool {
 	return false
 }
 
-// --- bazarr language profiles ----------------------------------------------
-
 func handleBazarrProfilesResource(ctx context.Context) (string, error) {
 	profiles, err := bazarr.GetProfiles(ctx)
 	if err != nil {
@@ -563,8 +547,6 @@ func renderBazarrProfiles(profiles []bazarr.Profile, languages []bazarr.Language
 
 	return b.String()
 }
-
-// --- prowlarr sync profiles and tags ------------------------------------------
 
 func handleProwlarrSyncResource(ctx context.Context) (string, error) {
 	apps, err := prowlarr.GetApplications(ctx, false)
@@ -629,8 +611,6 @@ func renderProwlarrSync(a prowlarr.Applications, tags []prowlarr.Tag) string {
 
 	return b.String()
 }
-
-// --- jellyfin libraries ----------------------------------------------------------
 
 func handleJellyfinLibrariesResource(ctx context.Context) (string, error) {
 	libs, err := jellyfin.GetLibraries(ctx)

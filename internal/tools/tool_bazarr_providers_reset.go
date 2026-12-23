@@ -9,13 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR PROVIDERS RESET TOOL
-//
-// Clears every provider throttle — the Reset button on Bazarr's Providers page.
-// It is the fix for "every provider is throttled" when the cause has gone
-// away, and a way back into the same wall when it has not, so the
-// confirmation names each throttle and why it was set.
-
 func handleBazarrProvidersReset(ctx context.Context, _ emptyInput) (string, error) {
 	before, err := bazarr.GetProviders(ctx)
 	if err != nil {

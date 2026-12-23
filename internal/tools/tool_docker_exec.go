@@ -9,15 +9,9 @@ import (
 	"github.com/DeLucca990/nautilus/internal/containers"
 )
 
-// DOCKER EXEC TOOL
-//
-// Three independent layers stand between the model and the container:
-//
-//  1. Allowlist — NAUTILUS_ALLOW_CONTAINER_NAMES, which nothing the model or
-//     the user does can widen. Empty means the tool is never registered.
-//  2. Human confirmation — every execution is approved first. See approval.go.
-//  3. Fingerprint — the approved (container, command) pair is re-checked on the
-//     retry, so what runs is provably what was shown.
+// Three independent layers stand between the model and the container: the
+// allowlist (empty means the tool is never registered), the approval, and the
+// fingerprint of the approved (container, command) pair.
 
 type execInput struct {
 	Container      string   `json:"container" jsonschema:"name of the container to run the command in; must be in the server's exec allowlist"`

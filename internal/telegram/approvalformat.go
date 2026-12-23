@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 )
 
-// Reformats the server's approval text (question, indented details, paragraphs)
-// for a chat. The wording is never changed: what is approved is what the server wrote.
+// Reformats an approval's text (question, indented details, paragraphs)
+// for a chat. The wording is never changed: what is approved is what the tool wrote.
 
 const captionLimit = 1024
 
@@ -23,7 +23,7 @@ var (
 
 type formattedApproval struct {
 	html   string
-	poster string // the cover the server linked, when it did
+	poster string // the cover the tool linked, when it did
 }
 
 func formatApproval(message string) formattedApproval {

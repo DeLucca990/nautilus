@@ -8,14 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/jellyfin"
 )
 
-// JELLYFIN USERS, ITEM SEARCH AND ACTIVITY TOOLS
-//
-// The reads that the writes build on: who the users are and how they are set
-// up, whether an item is in the library at all, and what Jellyfin itself
-// recorded happening. None of them change anything.
-
-// --- users ---------------------------------------------------------------------------
-
 func handleJellyfinUsers(ctx context.Context, _ emptyInput) (string, error) {
 	out, err := jellyfin.GetUsers(ctx)
 	if err != nil {
@@ -71,8 +63,6 @@ func renderJellyfinUsers(u jellyfin.Users) string {
 	return b.String()
 }
 
-// --- find item ---------------------------------------------------------------------
-
 type jellyfinFindInput struct {
 	Term  string `json:"term" jsonschema:"part of the title"`
 	User  string `json:"user,omitempty" jsonschema:"a user name, to also show whether they have watched each item"`
@@ -117,8 +107,6 @@ func handleJellyfinFind(ctx context.Context, in jellyfinFindInput) (string, erro
 
 	return b.String(), nil
 }
-
-// --- activity ----------------------------------------------------------------------
 
 type jellyfinActivityInput struct {
 	Hours        int  `json:"hours,omitempty" jsonschema:"how far back to look; default 24, maximum 720"`

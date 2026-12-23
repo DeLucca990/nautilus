@@ -8,12 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR INDEXER DEFINITIONS TOOL
-//
-// The catalogue of sites Prowlarr can add, with the settings each needs. It is
-// the first step of adding one: prowlarr_indexer_add takes a definition name
-// and the settings listed here. Read-only.
-
 type prowlarrDefinitionsInput struct {
 	Term     string `json:"term" jsonschema:"part of the site's name, e.g. '1337x' or 'nyaa'"`
 	Protocol string `json:"protocol,omitempty" jsonschema:"'torrent' or 'usenet'"`

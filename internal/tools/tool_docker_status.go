@@ -8,7 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/containers"
 )
 
-// DOCKER CONTAINERS TOOL
 type containersInput struct {
 	Names      []string `json:"names,omitempty" jsonschema:"specific container names to inspect; these are always reported whatever their state. When empty, running containers plus anything needing attention are returned"`
 	IncludeAll bool     `json:"include_all,omitempty" jsonschema:"if true, also returns containers that stopped cleanly"`

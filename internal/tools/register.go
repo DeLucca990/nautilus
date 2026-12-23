@@ -13,7 +13,6 @@ import (
 )
 
 func registerTools(s *Set) {
-	// overview tool
 	Add(s, Tool{
 		Name:     "nautilus_overview",
 		Everyone: true,
@@ -33,7 +32,6 @@ func registerTools(s *Set) {
 			"system_cpu_cores when the question is about the cores themselves.",
 	}, handleOverview)
 
-	// digest tool
 	Add(s, Tool{
 		Name:     "nautilus_daily_digest",
 		Everyone: true,
@@ -52,14 +50,12 @@ func registerTools(s *Set) {
 			"nautilus_overview for 'is anything wrong right now'.",
 	}, handleDigest)
 
-	// system host tool
 	Add(s, Tool{
 		Name:        "system_host_info",
 		Everyone:    true,
 		Description: "Returns general server information: hostname, operating system, kernel version, architecture and uptime.",
 	}, handleHostInfo)
 
-	// system cpu cores
 	Add(s, Tool{
 		Name:     "system_cpu_cores",
 		Everyone: true,
@@ -68,7 +64,6 @@ func registerTools(s *Set) {
 			"the same breakdown htop shows per core. Takes about 500ms.",
 	}, handleCoreUsage)
 
-	// system memory tool
 	Add(s, Tool{
 		Name:     "system_memory_stats",
 		Everyone: true,
@@ -78,7 +73,6 @@ func registerTools(s *Set) {
 			"so a low 'free_bytes' is normal and does not indicate a problem. Immediate response.",
 	}, handleMemoryStats)
 
-	// system disk tool
 	Add(s, Tool{
 		Name:     "system_disk_usage",
 		Everyone: true,
@@ -89,7 +83,6 @@ func registerTools(s *Set) {
 			"even with plenty of free bytes.",
 	}, handleDiskStats)
 
-	// systemd services tool
 	Add(s, Tool{
 		Name:     "system_service_status",
 		Everyone: true,
@@ -102,7 +95,6 @@ func registerTools(s *Set) {
 			"Linux only; errors on hosts without systemd.",
 	}, handleServiceStatus)
 
-	// docker containers tool
 	Add(s, Tool{
 		Name:     "docker_container_status",
 		Everyone: true,
@@ -115,7 +107,6 @@ func registerTools(s *Set) {
 			"Requires access to the docker socket.",
 	}, handleContainerStatus)
 
-	// docker logs tool
 	Add(s, Tool{
 		Name:     "docker_container_logs",
 		Everyone: true,
@@ -128,8 +119,7 @@ func registerTools(s *Set) {
 			"Read-only.",
 	}, handleLogs)
 
-	// docker exec + restart tools
-	if allowed := containers.ActionAllowlist(); len(allowed) > 0 { // initialization statment condition - if <statement>; <condition> {}
+	if allowed := containers.ActionAllowlist(); len(allowed) > 0 {
 		Add(s, Tool{
 			Name: "docker_container_exec",
 			Description: "Runs a command inside one of the containers this server is permitted " +
@@ -152,7 +142,6 @@ func registerTools(s *Set) {
 	registerProwlarrTools(s)
 }
 
-// RADARR tools
 func registerRadarrTools(s *Set) {
 	if !radarr.Configured() {
 		return
@@ -170,7 +159,6 @@ func registerRadarrTools(s *Set) {
 	}
 	log.Printf("radarr at %s: %s", base, mode)
 
-	// radarr lookup tool
 	Add(s, Tool{
 		Name:     "radarr_movie_lookup",
 		Everyone: true,
@@ -180,7 +168,6 @@ func registerRadarrTools(s *Set) {
 			"not identify a film — several films share one. Changes nothing.",
 	}, handleRadarrLookup)
 
-	// radarr library tool
 	Add(s, Tool{
 		Name:     "radarr_library_status",
 		Everyone: true,
@@ -191,7 +178,6 @@ func registerRadarrTools(s *Set) {
 			"is simply not out yet is counted apart and is not a problem.",
 	}, handleRadarrLibrary)
 
-	// radarr queue tool
 	Add(s, Tool{
 		Name:     "radarr_queue_status",
 		Everyone: true,
@@ -204,7 +190,6 @@ func registerRadarrTools(s *Set) {
 			"appeared yet'.",
 	}, handleRadarrQueue)
 
-	// radarr health tool
 	Add(s, Tool{
 		Name:     "radarr_system_health",
 		Everyone: true,
@@ -255,7 +240,6 @@ func registerRadarrTools(s *Set) {
 		return
 	}
 
-	// radarr add + queue removal tools
 	Add(s, Tool{
 		Name:     "radarr_movie_add",
 		Everyone: true,
@@ -331,7 +315,6 @@ func registerRadarrTools(s *Set) {
 	}, handleRadarrEdit)
 }
 
-// SONARR tools
 func registerSonarrTools(s *Set) {
 	if !sonarr.Configured() {
 		return
@@ -349,7 +332,6 @@ func registerSonarrTools(s *Set) {
 	}
 	log.Printf("sonarr at %s: %s", base, mode)
 
-	// sonarr lookup tool
 	Add(s, Tool{
 		Name:     "sonarr_series_lookup",
 		Everyone: true,
@@ -359,7 +341,6 @@ func registerSonarrTools(s *Set) {
 			"on its own does not identify a show — 'The Office' is four of them. Changes nothing.",
 	}, handleSonarrLookup)
 
-	// sonarr library tool
 	Add(s, Tool{
 		Name:     "sonarr_library_status",
 		Everyone: true,
@@ -370,7 +351,6 @@ func registerSonarrTools(s *Set) {
 			"absent, so 'monitored' answers nothing on its own and the counts are the answer.",
 	}, handleSonarrLibrary)
 
-	// sonarr missing episodes tool
 	Add(s, Tool{
 		Name:     "sonarr_missing_episodes",
 		Everyone: true,
@@ -382,7 +362,6 @@ func registerSonarrTools(s *Set) {
 			"sonarr_series_search takes to grab a single episode.",
 	}, handleSonarrMissing)
 
-	// sonarr queue tool
 	Add(s, Tool{
 		Name:     "sonarr_queue_status",
 		Everyone: true,
@@ -395,7 +374,6 @@ func registerSonarrTools(s *Set) {
 			"episode it holds, all sharing a download id.",
 	}, handleSonarrQueue)
 
-	// sonarr health tool
 	Add(s, Tool{
 		Name:     "sonarr_system_health",
 		Everyone: true,
@@ -447,7 +425,6 @@ func registerSonarrTools(s *Set) {
 		return
 	}
 
-	// sonarr add + search + removal tools
 	Add(s, Tool{
 		Name:     "sonarr_series_add",
 		Everyone: true,
@@ -551,7 +528,6 @@ func registerSonarrTools(s *Set) {
 	}, handleSonarrEpisodeMonitor)
 }
 
-// JELLYFIN tools
 func registerJellyfinTools(s *Set) {
 	if !jellyfin.Configured() {
 		return
@@ -697,7 +673,6 @@ func registerJellyfinTools(s *Set) {
 	}, handleJellyfinPlayed)
 }
 
-// BAZARR tools
 func registerBazarrTools(s *Set) {
 	if !bazarr.Configured() {
 		return
@@ -835,7 +810,6 @@ func registerBazarrTools(s *Set) {
 	}, handleBazarrLibrarySync)
 }
 
-// PROWLARR tools
 func registerProwlarrTools(s *Set) {
 	if !prowlarr.Configured() {
 		return

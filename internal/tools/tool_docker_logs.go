@@ -8,11 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/containers"
 )
 
-// DOCKER LOGS TOOL
-//
-// Read-only, so no allowlist and no confirmation. It exists because the status
-// tool stops one question short: knowing a container was OOM-killed is only
-// useful if you can then read what it said on the way down.
 type logsInput struct {
 	Container    string `json:"container" jsonschema:"name of the container to read logs from"`
 	Tail         int    `json:"tail,omitempty" jsonschema:"how many lines from the END of the log to return; default 100, maximum 2000"`

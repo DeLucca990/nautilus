@@ -9,10 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// RADARR LIBRARY TOOL
-//
-// What Radarr is monitoring and what it has actually got. Read-only.
-
 type libraryInput struct {
 	Term          string `json:"term,omitempty" jsonschema:"case-insensitive substring of the title, to ask about one film rather than the whole library"`
 	OnlyMissing   bool   `json:"only_missing,omitempty" jsonschema:"if true, returns only movies that are monitored and released but have no file — what Radarr owes you"`

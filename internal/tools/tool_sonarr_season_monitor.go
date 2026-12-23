@@ -8,20 +8,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR SEASON MONITORING TOOL
-//
-// The switch every other Sonarr tool reads. A search of an unmonitored season
-// finds nothing — Sonarr filters those episodes out before asking an indexer —
-// so without this, "download only season 3" of a show added with monitor=none
-// had no path at all: the add options are presets (firstSeason, lastSeason,
-// latestSeason) and none of them names an arbitrary season.
-//
-// It is a write and it goes through the confirmation, because it has a scale
-// like the rest of this family: switching a season on tells Sonarr to go and get
-// every episode in it, which for a 24-episode season is 24 downloads waiting for
-// the next search. Switching one off is the quieter direction, and the
-// confirmation says which way it is going rather than assuming the interesting
-// one.
+// Sonarr filters unmonitored episodes out before asking an indexer, so searching
+// an unmonitored season finds nothing.
 
 type sonarrSeasonMonitorInput struct {
 	SeriesID int `json:"series_id" jsonschema:"the series to change, from sonarr_library_status. Sonarr's own 'id' field is what this expects; a TVDB id is accepted too and resolved, and the confirmation says which show it landed on"`

@@ -40,8 +40,6 @@ const (
 	headlineRunes  = 280
 )
 
-// --- the file the totals are kept in --------------------------------------------
-
 type digestState struct {
 	LastScheduled time.Time        `json:"last_scheduled"`
 	Snapshots     []digestSnapshot `json:"snapshots"` // oldest first

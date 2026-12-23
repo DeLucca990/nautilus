@@ -41,7 +41,6 @@ func New(ask Approver) *Set {
 	return s
 }
 
-// NewSet is an empty Set, to Add tools to.
 func NewSet(ask Approver) *Set { return &Set{ask: ask} }
 
 // Add registers a tool. In is a struct whose json and jsonschema tags describe
@@ -95,7 +94,6 @@ func Add[In any](s *Set, t Tool, handle func(context.Context, In) (string, error
 // prompt, and has to stay byte-identical for the cache.
 func (s *Set) Tools() []*Tool { return s.tools }
 
-// Tool is nil for one that is not registered.
 func (s *Set) Tool(name string) *Tool {
 	if i, found := s.find(name); found {
 		return s.tools[i]

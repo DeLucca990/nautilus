@@ -9,7 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// CPU TOOL
 type coreUsageInput struct {
 	SampleMS int `json:"sample_ms,omitempty" jsonschema:"sampling window in milliseconds; default 500, maximum 5000"`
 }

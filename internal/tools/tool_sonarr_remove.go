@@ -10,22 +10,9 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// SONARR LIBRARY REMOVAL TOOL
-//
-// The one operation in this family that destroys something no amount of asking
-// Sonarr again brings back — and the largest one in the server, because a series
-// is not one file but every episode of every season. It gets the same
-// confirmation as the rest, with a message written to be read rather than
-// skimmed: it names how many files are about to disappear and how much disk they
-// occupy, and it states which of the two things is happening — forgetting the
-// show, or erasing it.
-//
-// delete_files defaults to TRUE here, unlike Sonarr's own API: removing a series
-// from a homelab library normally means reclaiming the disk, and an entry that
-// disappears while 400 GB stay behind is its own kind of surprise. The cost is
-// that the destructive reading is the default one, which is why the confirmation
-// states the size in capitals and why passing false is offered in the same
-// breath.
+// delete_files defaults to true, unlike Sonarr's own API: removing a series from a
+// homelab library normally means reclaiming the disk. That makes the destructive
+// reading the default, which is why the confirmation states the size in capitals.
 
 type sonarrRemoveInput struct {
 	SeriesID int `json:"series_id" jsonschema:"the series to remove, from sonarr_library_status. Sonarr's own 'id' field is what this expects; a TVDB id is accepted too and resolved, and the confirmation says which show it landed on"`

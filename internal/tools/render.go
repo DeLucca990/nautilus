@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// Presentation helpers shared by every tool.
-
-// emptyInput is the parameter type for tools that take no arguments.
 type emptyInput struct{}
 
 type alignment int
@@ -31,7 +28,6 @@ func table(cols []column, rows [][]string) string {
 		return ""
 	}
 
-	// Measure: columns cannot be aligned without knowing the widest cell.
 	width := make([]int, len(cols))
 	for i, c := range cols {
 		width[i] = len(c.head)

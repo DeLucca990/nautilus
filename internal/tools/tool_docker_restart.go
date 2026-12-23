@@ -8,11 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/containers"
 )
 
-// DOCKER RESTART TOOL
-//
-// Same three layers as the exec tool: allowlist, per-call human confirmation,
-// and a fingerprint tying the approval to what runs.
-
 type restartInput struct {
 	Container          string `json:"container" jsonschema:"name of the container to restart; must be in the server's restart allowlist"`
 	StopTimeoutSeconds int    `json:"stop_timeout_seconds,omitempty" jsonschema:"how long to let the container shut down gracefully before it is killed; default 10, maximum 120"`

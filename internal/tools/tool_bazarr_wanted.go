@@ -8,11 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR WANTED TOOL
-//
-// Bazarr's Wanted list: every subtitle a language profile asks for and the
-// disk does not have. Read-only.
-
 type bazarrWantedInput struct {
 	Kind  string `json:"kind,omitempty" jsonschema:"'movies', 'episodes' or 'all' (the default)"`
 	Limit int    `json:"limit,omitempty" jsonschema:"how many of each to list, most recently added first; default 25, maximum 200. The totals always cover the whole list"`

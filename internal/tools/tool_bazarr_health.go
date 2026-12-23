@@ -8,13 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR HEALTH TOOL
-//
-// Bazarr's own view of itself. It can be up and answering while every provider
-// is throttled, while it has lost Sonarr, or while it has no language profile
-// — each of which means no subtitle will ever arrive and nothing looks broken.
-// Read-only.
-
 func handleBazarrHealth(ctx context.Context, _ emptyInput) (string, error) {
 	h, err := bazarr.GetHealth(ctx)
 	if err != nil {

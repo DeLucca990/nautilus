@@ -9,8 +9,6 @@ import (
 	"log"
 )
 
-// The human-in-the-loop step shared by every state-changing tool.
-
 type Decision string
 
 const (
@@ -22,7 +20,6 @@ const (
 // Approver shows the user a question and waits for their decision.
 type Approver func(ctx context.Context, question string) (Decision, error)
 
-// approval describes one thing the user is being asked to approve.
 type approval struct {
 	message     string
 	fingerprint string

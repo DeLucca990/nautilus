@@ -9,12 +9,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR SUBTITLE DOWNLOAD TOOL
-//
-// The second half of a manual search: download the one candidate the user
-// picked. It takes the short id bazarr_subtitle_candidates gave it, never
-// Bazarr's own token for the result — that stays on this server — so the
-// fingerprint covers the token and an id reused for a different subtitle
+// Takes the short id bazarr_subtitle_candidates gave, never Bazarr's own token.
+// The fingerprint covers the token, so an id reused for a different subtitle
 // cannot ride an earlier approval.
 
 type bazarrDownloadInput struct {

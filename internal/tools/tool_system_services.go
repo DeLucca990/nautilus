@@ -8,7 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/services"
 )
 
-// SYSTEMD SERVICES TOOL
 type servicesInput struct {
 	Units      []string `json:"units,omitempty" jsonschema:"specific unit names to inspect, e.g. nginx.service; these are always reported whatever their state. When empty, every service unit is scanned and only those needing attention are returned"`
 	IncludeAll bool     `json:"include_all,omitempty" jsonschema:"if true, returns every service unit instead of only the ones needing attention"`

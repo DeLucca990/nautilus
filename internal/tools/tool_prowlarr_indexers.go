@@ -8,12 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR INDEXER STATUS AND TEST TOOLS
-//
-// Which indexers work, by their numbers for the last week, and — when that is
-// not enough — a live test that says why one does not. Neither changes
-// anything in Prowlarr.
-
 type prowlarrIndexersInput struct {
 	Term string `json:"term,omitempty" jsonschema:"case-insensitive part of an indexer's name, to ask about one; the counts always cover all of them"`
 }

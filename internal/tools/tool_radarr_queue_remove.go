@@ -10,18 +10,9 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// RADARR QUEUE REMOVAL TOOL
-//
-// Removing a queue item throws away a partial download, and with blocklist set
-// it also decides that a release is never to be grabbed again. Both go through
-// the confirmation flow.
-//
-// The fingerprint is doing real work here. A Radarr queue id is assigned per
-// refresh, so the same number can point at a different download a minute later.
-// The item is therefore resolved from the live queue on both passes and the
-// title goes into the hash: if the queue moved between the confirmation and the
-// retry, the fingerprints differ and the removal is refused instead of landing
-// on whatever now holds that id.
+// A Radarr queue id is assigned per refresh, so the same number can point at a
+// different download a minute later. The title goes into the fingerprint so that
+// a queue that moved is refused.
 
 type queueRemoveInput struct {
 	QueueID int `json:"queue_id" jsonschema:"id of the queue item to remove, from a fresh radarr_queue_status. These ids are reassigned when the queue refreshes, so do not reuse one from earlier in the conversation"`

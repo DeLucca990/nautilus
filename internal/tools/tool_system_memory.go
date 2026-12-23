@@ -8,7 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// MEMORY TOOL
 func handleMemoryStats(ctx context.Context, _ emptyInput) (string, error) {
 	stats, err := system.GetMemoryStats(ctx)
 	if err != nil {

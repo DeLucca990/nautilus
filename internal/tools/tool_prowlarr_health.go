@@ -9,12 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR HEALTH TOOL
-//
-// Prowlarr's own view of itself: the health checks it keeps for indexers that
-// are backed off, apps it cannot push to and proxies that stopped answering.
-// Read-only.
-
 func handleProwlarrHealth(ctx context.Context, _ emptyInput) (string, error) {
 	h, err := prowlarr.GetHealth(ctx)
 	if err != nil {

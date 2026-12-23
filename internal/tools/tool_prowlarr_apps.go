@@ -8,12 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR APPLICATIONS TOOL
-//
-// Where Prowlarr's indexers actually end up: each app, its sync level, its
-// tags, and the indexers that reach it under Prowlarr's own rules. Read-only;
-// the optional test only checks that Prowlarr can reach each app.
-
 type prowlarrAppsInput struct {
 	Test bool `json:"test,omitempty" jsonschema:"also have Prowlarr test its connection to every app — the answer to 'Prowlarr changed it but Radarr never got it'"`
 }

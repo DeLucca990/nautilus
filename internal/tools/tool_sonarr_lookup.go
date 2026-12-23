@@ -8,13 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR LOOKUP TOOL
-//
-// Searching TheTVDB through Sonarr. Read-only, and the required first step of
-// adding anything: sonarr_series_add takes a tvdb_id and nothing else
-// identifies a show unambiguously — "The Office" is at least four series, and
-// remakes share titles with the originals they remade.
-
 type sonarrLookupInput struct {
 	Term  string `json:"term" jsonschema:"what to search for: a series title, optionally with a year, e.g. 'the office 2005'"`
 	Limit int    `json:"limit,omitempty" jsonschema:"how many candidates to return; default 10, maximum 25"`

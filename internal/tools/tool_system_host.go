@@ -7,7 +7,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// HOST TOOL
 func handleHostInfo(ctx context.Context, _ emptyInput) (string, error) {
 	info, err := system.GetHostInfo(ctx)
 	if err != nil {

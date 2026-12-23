@@ -8,12 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/jellyfin"
 )
 
-// JELLYFIN HEALTH TOOL
-//
-// Jellyfin's own view of itself: version, the encoding settings that decide
-// what a transcode costs, free space per folder it writes to, its scheduled
-// tasks and any plugin that is not running. Read-only.
-
 func handleJellyfinHealth(ctx context.Context, _ emptyInput) (string, error) {
 	h, err := jellyfin.GetHealth(ctx)
 	if err != nil {

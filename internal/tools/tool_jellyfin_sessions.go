@@ -8,13 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/jellyfin"
 )
 
-// JELLYFIN SESSIONS TOOL
-//
-// What the server is serving right now, and what each stream costs it. This is
-// the reading nautilus_overview leaves out on purpose: a pinned core on a media
-// server is either a transcode or a fault, and nothing else here can say which.
-// Read-only.
-
 type jellyfinSessionsInput struct {
 	IncludeIdle bool `json:"include_idle,omitempty" jsonschema:"if true, also lists sessions that are connected but playing nothing — an open app or a paused browser tab. They cost the server nothing, so they are hidden by default"`
 }

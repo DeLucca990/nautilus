@@ -9,11 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR SEARCH TOOL
-//
-// A search straight across the indexers: does any release of this exist at
-// all? It grabs nothing — see the package notes for why.
-
 type prowlarrSearchInput struct {
 	Query    string   `json:"query" jsonschema:"the title as a release would name it, e.g. 'Dune 2021' or 'Severance S02'"`
 	Kind     string   `json:"kind,omitempty" jsonschema:"'movie' or 'tv' to limit to those categories; 'any' (the default) searches everything"`

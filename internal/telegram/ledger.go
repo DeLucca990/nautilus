@@ -225,8 +225,6 @@ func budgetMessage(budget, spent float64) string {
 		"voltam à meia-noite; os comandos continuam funcionando.", money(budget), money(spent))
 }
 
-// --- /cost -------------------------------------------------------------------------
-
 const headlineName = "resumo diário"
 
 func costReport(l *Ledger, now time.Time, viewer int64, admin bool, budget float64) string {

@@ -8,24 +8,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR ADD TOOL
-//
-// Adding a series writes to the library, spends disk and usually starts a
-// download, so it goes through the same confirmation as everything else that
-// changes state:
-//
-//  1. Human confirmation — the resolved plan (which show, which profile, which
-//     folder, how much of it) is what the user reads, not the tvdb id they would
-//     have to look up to check.
-//  2. Fingerprint — the plan is resolved again on the retry and re-hashed, so an
-//     approval cannot be carried over to a different show, a different quality
-//     profile or a different disk.
-//
-// The one that has no Radarr equivalent is 'monitor'. A film is one file and
-// adding it is one download; a series with monitor=all is every episode of every
-// season, which on a long-running show is hundreds of grabs and hundreds of
-// gigabytes. That is why the season and episode counts are in the confirmation:
-// the size of the operation is not visible in its arguments.
+// monitor=all can mean hundreds of downloads, which the arguments do not show, so
+// the confirmation states the season and episode counts.
 
 type sonarrAddInput struct {
 	TvdbID int `json:"tvdb_id" jsonschema:"TVDB id of the series, from sonarr_series_lookup. Look it up first — a title alone does not identify a show, and this is what the user will be asked to approve"`

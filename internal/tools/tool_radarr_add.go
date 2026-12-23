@@ -8,23 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/radarr"
 )
 
-// RADARR ADD TOOL
-//
-// Adding a movie writes to the library, spends disk and usually starts a
-// download, so it goes through the same confirmation as the container actions:
-//
-//  1. Human confirmation — the resolved plan (which film, which profile, which
-//     folder) is what the user reads, not the tmdb id they would have to look
-//     up to check.
-//  2. Fingerprint — the plan is resolved again on the retry and re-hashed, so
-//     an approval cannot be carried over to a different film, a different
-//     quality profile or a different disk.
-//
-// There is no allowlist layer here, and there is nothing for one to protect:
-// the reachable set is "movies", the operation is reversible from Radarr's own
-// UI, and the API key is already the grant that decides whether any of this is
-// possible at all.
-
 type addInput struct {
 	TmdbID int `json:"tmdb_id" jsonschema:"TMDB id of the movie, from radarr_movie_lookup. Look it up first — a title alone does not identify a film, and this is what the user will be asked to approve"`
 

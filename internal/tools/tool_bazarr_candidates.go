@@ -8,13 +8,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR SUBTITLE CANDIDATES TOOL
-//
-// Bazarr's manual search: every subtitle every provider offered, scored,
-// including the ones an automatic search would have rejected. It changes
-// nothing — the download is a separate, confirmed step — but it is not free
-// either: it queries every provider, and they count those queries against
-// their rate limits.
+// Read-only but not free: it queries every provider, and they count those
+// queries against their rate limits.
 
 type bazarrCandidatesInput struct {
 	RadarrID  int    `json:"radarr_id,omitempty" jsonschema:"a movie, by Radarr's own id"`
@@ -80,7 +75,7 @@ func renderBazarrCandidates(c bazarr.Candidates) string {
 }
 
 // Providers list every release a subtitle fits, sometimes dozens; the first is
-// the one the uploader named it for, and the full list is in the JSON.
+// the one the uploader named it for.
 func firstRelease(releases []string) string {
 	if len(releases) == 0 {
 		return ""

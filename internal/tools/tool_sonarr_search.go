@@ -9,21 +9,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR SEARCH TOOL
-//
-// Sonarr's own Search button. It is a write because it ends in a grab: whatever
-// the indexers return is downloaded onto a disk, so it goes through the same
-// confirmation as adding.
-//
-// It exists because the library otherwise has a one-way door. Removing a
-// download from the queue leaves the episode monitored and missing, and there is
-// no path back: sonarr_series_add is refused with "This series has already been
-// added", correctly, because adding is not what is being asked for.
-//
-// Unlike Radarr's, this one has a scale. The same tool searches one episode, one
-// season or nine seasons, and those are three very different operations — so the
-// scope is resolved before the confirmation, named in it, and hashed into the
-// fingerprint. An approval for season 3 cannot execute against the whole series.
+// The scope (episode, season or series) is part of the fingerprint: an approval
+// for season 3 cannot execute against the whole series.
 
 type sonarrSearchInput struct {
 	SeriesID int `json:"series_id" jsonschema:"the series to search for, from sonarr_library_status. Sonarr's own 'id' field is what this expects; a TVDB id is accepted too and resolved, and the confirmation says which show it landed on"`

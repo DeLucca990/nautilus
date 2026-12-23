@@ -8,14 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR SUBTITLE STATUS TOOL
-//
-// Which subtitles one movie, episode or series has, which its language profile
-// says it should have, and which profile that is. It is the first call of
-// every subtitle question, because the answer to "why has this no Portuguese
-// subtitles" is as often "nothing asked for Portuguese" as "nothing found it".
-// Read-only.
-
 type bazarrStatusInput struct {
 	RadarrID  int    `json:"radarr_id,omitempty" jsonschema:"a movie, by Radarr's own id — the 'id' radarr_library_status returns, not the TMDB id"`
 	SeriesID  int    `json:"series_id,omitempty" jsonschema:"a whole series, by Sonarr's own id — lists its episodes that lack a subtitle, with their episode ids"`
@@ -187,8 +179,6 @@ func writeMatches(b *strings.Builder, st bazarr.Status) {
 		b.WriteString("\nLACKING counts episodes missing a subtitle the profile asks for\n")
 	}
 }
-
-// --- cells shared by the bazarr tools -----------------------------------------
 
 func movieTitle(title, year string) string {
 	if year == "" || year == "0" {

@@ -10,12 +10,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR SUBTITLE SYNC TOOL
-//
-// Fixes a subtitle that is out of time with the video, either by aligning it
-// to the audio track or by shifting every line a fixed amount. Both rewrite
-// the file in place, so it is a write and asks first.
-
 type bazarrSyncInput struct {
 	RadarrID  int `json:"radarr_id,omitempty" jsonschema:"a movie, by Radarr's own id"`
 	EpisodeID int `json:"episode_id,omitempty" jsonschema:"an episode, by Sonarr's episode id"`

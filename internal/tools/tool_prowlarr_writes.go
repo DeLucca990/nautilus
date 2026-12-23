@@ -9,13 +9,8 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 )
 
-// PROWLARR WRITE TOOLS
-//
-// Every change to Prowlarr's indexers travels: Prowlarr pushes it into Radarr
-// and Sonarr on its own. So each confirmation names the apps it will reach,
-// and — the part nobody expects — the Add Only apps it will not.
-
-// --- update ------------------------------------------------------------------------
+// Prowlarr pushes every indexer change into Radarr and Sonarr on its own, so each
+// confirmation names the apps it will reach and the Add Only apps it will not.
 
 type prowlarrUpdateInput struct {
 	Indexer     string `json:"indexer" jsonschema:"the indexer to change, by id or name — prowlarr_indexer_status lists them"`
@@ -75,8 +70,6 @@ func prowlarrUpdateConfirmation(p prowlarr.UpdatePlan) string {
 	writeNotes(&b, p.Warnings)
 	return b.String()
 }
-
-// --- add ---------------------------------------------------------------------------
 
 type prowlarrAddInput struct {
 	Definition  string            `json:"definition" jsonschema:"the site definition, from prowlarr_indexer_definitions — call that first, and do not guess"`
@@ -151,8 +144,6 @@ func prowlarrAddConfirmation(p prowlarr.AddPlan) string {
 	return b.String()
 }
 
-// --- remove ------------------------------------------------------------------------
-
 type prowlarrRemoveInput struct {
 	Indexer string `json:"indexer" jsonschema:"the indexer to delete, by id or name"`
 }
@@ -203,8 +194,6 @@ func prowlarrRemoveConfirmation(p prowlarr.RemovePlan) string {
 	writeNotes(&b, p.Warnings)
 	return b.String()
 }
-
-// --- sync --------------------------------------------------------------------------
 
 type prowlarrSyncInput struct {
 	Force bool `json:"force,omitempty" jsonschema:"rewrite every synced indexer in the apps even when Prowlarr thinks it is unchanged — overwrites anything edited in Radarr or Sonarr by hand"`
@@ -265,8 +254,6 @@ func prowlarrSyncConfirmation(p prowlarr.SyncPlan) string {
 	writeNotes(&b, p.Warnings)
 	return b.String()
 }
-
-// --- shared --------------------------------------------------------------------------
 
 func writeReach(b *strings.Builder, full, addOnly []string) {
 	if len(full) > 0 {

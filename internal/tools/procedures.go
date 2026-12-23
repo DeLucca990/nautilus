@@ -10,18 +10,9 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// The procedures, where tools are the facts.
-//
-// The order to check things in, and the traps at each step, are knowledge this
-// server already has — spread across the tool descriptions, where a
-// model meets it one tool at a time and has to reassemble the sequence itself.
-// Here that sequence is stated once, so the same question gets
-// the same route every time rather than whichever tool the description happened
-// to remind the model of.
-//
-// Each depends on the same conditions its tools do: a procedure whose
-// third step is a tool this server never created is worse than no procedure,
-// because it reads as authoritative.
+// Each procedure depends on the same conditions as its tools: one whose third step
+// is a tool that is not registered is worse than none, because it reads as
+// authoritative.
 
 // Procedures is the text of the ones that apply here, for the system prompt.
 func Procedures() string {

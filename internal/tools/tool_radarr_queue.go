@@ -9,11 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// RADARR QUEUE TOOL
-//
-// The download queue, which is where "I asked for this film" turns into either
-// a file or a problem. Read-only.
-
 func handleRadarrQueue(ctx context.Context, _ emptyInput) (string, error) {
 	queue, err := radarr.GetQueue(ctx)
 	if err != nil {

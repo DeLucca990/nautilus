@@ -9,14 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/jellyfin"
 )
 
-// JELLYFIN WRITE TOOLS
-//
-// Each of these changes what someone sees or can do — a stream that stops, a
-// message on a TV, a user who can no longer reach a library — so each asks
-// first, and each confirmation shows the value before and after.
-
-// --- library scan --------------------------------------------------------------------
-
 type jellyfinScanInput struct {
 	Library string `json:"library,omitempty" jsonschema:"one library, by name — nautilus://jellyfin/libraries lists them"`
 	ItemID  string `json:"item_id,omitempty" jsonschema:"one item, from jellyfin_find_item — refreshes just that film or series"`
@@ -57,8 +49,6 @@ func handleJellyfinScan(ctx context.Context, in jellyfinScanInput) (string, erro
 	writeWarnings(&r, out.Warnings)
 	return r.String(), nil
 }
-
-// --- session stop and message --------------------------------------------------------
 
 type jellyfinStopInput struct {
 	SessionID string `json:"session_id" jsonschema:"from a fresh jellyfin_active_sessions — ids change when a client reconnects"`
@@ -145,8 +135,6 @@ func handleJellyfinMessage(ctx context.Context, in jellyfinMessageInput) (string
 	}
 	return fmt.Sprintf("shown on %s's screen: %q\n", who, plan.Text), nil
 }
-
-// --- user preferences and access --------------------------------------------------------
 
 type jellyfinPreferencesInput struct {
 	User              string  `json:"user" jsonschema:"the user, by name — jellyfin_users lists them"`
@@ -249,8 +237,6 @@ func userChangeResult(name string, out jellyfin.UserChangeResult) string {
 	return b.String()
 }
 
-// --- transcoding ------------------------------------------------------------------------
-
 type jellyfinTranscodingInput struct {
 	Acceleration     string   `json:"acceleration,omitempty" jsonschema:"none, qsv (Intel), vaapi (Intel or AMD on Linux), nvenc (NVIDIA), amf, videotoolbox, rkmpp or v4l2m2m"`
 	Device           string   `json:"device,omitempty" jsonschema:"for vaapi or qsv: the render node, usually /dev/dri/renderD128"`
@@ -299,8 +285,6 @@ func handleJellyfinTranscoding(ctx context.Context, in jellyfinTranscodingInput)
 	writeWarnings(&r, out.Warnings)
 	return r.String(), nil
 }
-
-// --- played state -----------------------------------------------------------------------
 
 type jellyfinPlayedInput struct {
 	User   string `json:"user" jsonschema:"the user whose watched state changes"`

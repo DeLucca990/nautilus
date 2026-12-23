@@ -8,11 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR QUEUE TOOL
-//
-// The download queue, which is where "I asked for this show" turns into either
-// files or a problem. Read-only.
-
 func handleSonarrQueue(ctx context.Context, _ emptyInput) (string, error) {
 	queue, err := sonarr.GetQueue(ctx)
 	if err != nil {

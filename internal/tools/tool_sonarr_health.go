@@ -9,7 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// SONARR HEALTH TOOL
 type sonarrHealthInput struct {
 	TestDownloadClients bool `json:"test_download_clients,omitempty" jsonschema:"also have Sonarr test its connection to every enabled download client — the answer to 'it grabs things and nothing ever downloads'. Changes nothing"`
 }

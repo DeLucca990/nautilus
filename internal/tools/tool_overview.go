@@ -8,11 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/overview"
 )
 
-// OVERVIEW TOOL
-//
-// The one call behind "is everything alright?". Every other read tool answers
-// one area; this answers the question people actually ask, which spans all of
-// them and is usually answered "yes".
 func handleOverview(ctx context.Context, _ emptyInput) (string, error) {
 	report := overview.Get(ctx)
 

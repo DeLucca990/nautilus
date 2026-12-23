@@ -9,17 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/radarr"
 )
 
-// RADARR SEARCH TOOL
-//
-// The Search button of Radarr's own UI. It is a write because it ends in a
-// grab: whatever the indexers return is downloaded onto a disk, so it goes
-// through the same confirmation as adding.
-//
-// It exists because the library otherwise has a one-way door. Removing a
-// download from the queue leaves the movie monitored and missing, and there is
-// no path back: radarr_movie_add is refused with "This movie has already been
-// added", correctly, because adding is not what is being asked for.
-
 type searchInput struct {
 	MovieID int `json:"movie_id" jsonschema:"the movie to search for, from radarr_library_status. Radarr's own 'id' field is what this expects; a TMDB id is accepted too and resolved, and the confirmation says which film it landed on"`
 }

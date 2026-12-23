@@ -9,13 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 )
 
-// SONARR RELEASES, IMPORT, EDIT, EPISODE MONITOR, HISTORY AND CALENDAR TOOLS
-//
-// The Sonarr side of the same set as tool_radarr_manage.go, plus the one thing
-// a series has that a film does not: per-episode monitoring.
-
-// --- interactive search --------------------------------------------------------
-
 type sonarrReleasesInput struct {
 	EpisodeID int  `json:"episode_id,omitempty" jsonschema:"one episode, from sonarr_missing_episodes"`
 	SeriesID  int  `json:"series_id,omitempty" jsonschema:"or a series, with 'season' — searches for that season, packs included"`
@@ -112,8 +105,6 @@ func handleSonarrGrab(ctx context.Context, in sonarrGrabInput) (string, error) {
 	return r.String(), nil
 }
 
-// --- manual import --------------------------------------------------------------
-
 type sonarrImportCandidatesInput struct {
 	QueueID int    `json:"queue_id,omitempty" jsonschema:"a download stuck on import, from a fresh sonarr_queue_status"`
 	Folder  string `json:"folder,omitempty" jsonschema:"or any folder, as Sonarr's container sees it"`
@@ -177,8 +168,6 @@ func handleSonarrImport(ctx context.Context, in sonarrImportInput) (string, erro
 	writeWarnings(&r, out.Warnings)
 	return r.String(), nil
 }
-
-// --- edit and episode monitoring ------------------------------------------------------
 
 type sonarrEditInput struct {
 	SeriesID       int      `json:"series_id" jsonschema:"the series, from sonarr_library_status"`
@@ -280,8 +269,6 @@ func monitoredLabel(v bool) string {
 	}
 	return "no longer monitored in"
 }
-
-// --- history and calendar ---------------------------------------------------------
 
 type sonarrHistoryInput struct {
 	SeriesID int  `json:"series_id,omitempty" jsonschema:"one series, with its blocklist; omitted, the most recent events across the library"`

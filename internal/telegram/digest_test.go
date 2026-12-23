@@ -197,8 +197,6 @@ func TestRenderQuietDigest(t *testing.T) {
 	}
 }
 
-// --- end to end: the report, Claude for the headline, Telegram ------------
-
 func newDigestBot(t *testing.T, d digest.Digest, claude *fakeClaude) (*Bot, *fakeBotAPI) {
 	t.Helper()
 	api := newFakeBotAPI(t)

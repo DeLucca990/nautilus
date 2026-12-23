@@ -10,16 +10,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/radarr"
 )
 
-// RADARR RELEASES, IMPORT, EDIT, HISTORY AND CALENDAR TOOLS
-//
-// The tools that act on what the others only diagnose: a search that found
-// nothing it liked (the releases and why each was rejected, and a grab to
-// override it), a download stuck on import (the files and an import to force
-// it), a movie with the wrong settings (an edit), and "what happened to it"
-// (its history and blocklist).
-
-// --- interactive search --------------------------------------------------------
-
 type radarrReleasesInput struct {
 	MovieID int `json:"movie_id" jsonschema:"the movie, from radarr_library_status — Radarr's own id; a TMDB id is resolved too"`
 	Limit   int `json:"limit,omitempty" jsonschema:"how many releases to list, in Radarr's order of preference; default 20, maximum 100"`
@@ -136,8 +126,6 @@ func handleRadarrGrab(ctx context.Context, in radarrGrabInput) (string, error) {
 	return r.String(), nil
 }
 
-// --- manual import --------------------------------------------------------------
-
 type radarrImportCandidatesInput struct {
 	QueueID int    `json:"queue_id,omitempty" jsonschema:"a download stuck on import, from a fresh radarr_queue_status"`
 	Folder  string `json:"folder,omitempty" jsonschema:"or any folder, as Radarr's container sees it"`
@@ -210,8 +198,6 @@ func handleRadarrImport(ctx context.Context, in radarrImportInput) (string, erro
 	return r.String(), nil
 }
 
-// --- edit -----------------------------------------------------------------------
-
 type radarrEditInput struct {
 	MovieID             int      `json:"movie_id" jsonschema:"the movie, from radarr_library_status"`
 	Monitored           *bool    `json:"monitored,omitempty" jsonschema:"false stops Radarr searching for or upgrading it; the file stays"`
@@ -263,8 +249,6 @@ func handleRadarrEdit(ctx context.Context, in radarrEditInput) (string, error) {
 	writeWarnings(&r, out.Warnings)
 	return r.String(), nil
 }
-
-// --- history and calendar ---------------------------------------------------------
 
 type radarrHistoryInput struct {
 	MovieID int `json:"movie_id,omitempty" jsonschema:"one movie, with its blocklist; omitted, the most recent events across the library"`

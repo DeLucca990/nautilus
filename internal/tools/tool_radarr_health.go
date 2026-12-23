@@ -9,12 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// RADARR HEALTH TOOL
-//
-// Radarr's own view of itself. The container can be up and healthy while every
-// indexer it has is refusing to answer, which is the state where nothing is
-// downloading and nothing looks wrong. Read-only.
-
 type radarrHealthInput struct {
 	TestDownloadClients bool `json:"test_download_clients,omitempty" jsonschema:"also have Radarr test its connection to every enabled download client — the answer to 'it grabs things and nothing ever downloads'. Changes nothing"`
 }

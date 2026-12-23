@@ -10,20 +10,9 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// RADARR LIBRARY REMOVAL TOOL
-//
-// The one operation in this server that destroys something no amount of asking
-// Radarr again brings back. It gets the same confirmation as the rest, but the
-// message is written to be read rather than skimmed: it names the file size
-// about to disappear, and it states which of the two things is happening —
-// forgetting the movie, or erasing it.
-//
-// delete_files defaults to TRUE here, unlike Radarr's own API: removing a movie
-// from a homelab library normally means reclaiming the disk, and an entry that
-// disappears while tens of gigabytes stay behind is its own kind of surprise.
-// The cost is that the destructive reading is the default one, which is why the
-// confirmation states the size in capitals and why passing false is offered in
-// the same breath.
+// delete_files defaults to true, unlike Radarr's own API: removing a movie from a
+// homelab library normally means reclaiming the disk. That makes the destructive
+// reading the default, which is why the confirmation states the size in capitals.
 
 type movieRemoveInput struct {
 	MovieID int `json:"movie_id" jsonschema:"the movie to remove, from radarr_library_status. Radarr's own 'id' field is what this expects; a TMDB id is accepted too and resolved, and the confirmation says which film it landed on"`

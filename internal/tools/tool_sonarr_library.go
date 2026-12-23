@@ -9,11 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
-// SONARR LIBRARY TOOL
-//
-// What Sonarr is monitoring and how much of each show it has actually got.
-// Read-only.
-
 type sonarrLibraryInput struct {
 	Term          string `json:"term,omitempty" jsonschema:"case-insensitive substring of the series title, to ask about one show rather than the whole library. When it selects exactly one series, the answer carries a per-season breakdown"`
 	OnlyMissing   bool   `json:"only_missing,omitempty" jsonschema:"if true, returns only series that are monitored and short of at least one aired episode — what Sonarr owes you"`

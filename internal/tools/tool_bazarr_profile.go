@@ -9,14 +9,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/bazarr"
 )
 
-// BAZARR LANGUAGE PROFILE TOOL
-//
-// Points a movie or a whole series at a language profile — the setting that
-// decides which subtitles Bazarr keeps looking for. It is how "from now on I
-// want Portuguese and English for this show" becomes true, where a one-off
-// search only fetches something once. It downloads and deletes nothing: it
-// changes what Bazarr wants, and the confirmation says so.
-
 type bazarrProfileInput struct {
 	RadarrID int `json:"radarr_id,omitempty" jsonschema:"a movie, by Radarr's own id"`
 	SeriesID int `json:"series_id,omitempty" jsonschema:"a whole series, by Sonarr's own id — the profile applies to every episode"`

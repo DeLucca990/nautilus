@@ -8,13 +8,6 @@ import (
 	"github.com/DeLucca990/nautilus/internal/radarr"
 )
 
-// RADARR LOOKUP TOOL
-//
-// Searching TMDB through Radarr. Read-only, and the required first step of
-// adding anything: radarr_movie_add takes a tmdb_id and nothing else
-// identifies a film unambiguously — "Dune" is two films, and so is "The
-// Thing".
-
 type lookupInput struct {
 	Term  string `json:"term" jsonschema:"what to search for: a title, optionally with a year, e.g. 'dune 2021'"`
 	Limit int    `json:"limit,omitempty" jsonschema:"how many candidates to return; default 10, maximum 25"`
