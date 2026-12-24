@@ -107,6 +107,7 @@ changing any of them.
 | `TELEGRAM_ADMIN_USER_IDS` | the bot's users who may also remove, stop, restart and reconfigure — the rest read and add | [docs/modules/telegram.md](modules/telegram.md#admins) |
 | `TELEGRAM_DAILY_BUDGET_USD` | the most a day of the bot's natural language may cost before it pauses until midnight | [docs/modules/telegram.md](modules/telegram.md#spending-cost-and-the-daily-budget) |
 | `TELEGRAM_DIGEST_AT` | when the bot sends the admins its daily digest — `17:00` unless set, `off` for never | [docs/modules/telegram.md](modules/telegram.md#the-daily-digest) |
+| `WHISPER_URL` | voice messages, transcribed by a Whisper of your own; `WHISPER_API_KEY` when it has a key | [docs/modules/telegram.md](modules/telegram.md#voice-messages) |
 
 ### A `.env` file
 
@@ -287,7 +288,9 @@ internal/quality/    matches "4k" to a quality profile, for Radarr and Sonarr
 internal/jellyfin/   jellyfin, over its HTTP API
 internal/bazarr/     bazarr, over its HTTP API
 internal/prowlarr/   prowlarr, over its v1 HTTP API
-internal/telegram/   the chat — commands, Claude for plain words, approval buttons, the daily digest
+internal/whisper/    speech to text, over whisper-asr-webservice's HTTP API
+internal/telegram/   the chat — commands, Claude for plain words, voice messages, approval buttons,
+                     the daily digest
 ```
 
 The split is deliberate: the collectors know nothing about tools or Telegram, so they stay testable

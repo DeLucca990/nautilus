@@ -15,6 +15,7 @@ import (
 
 	"github.com/DeLucca990/nautilus/internal/digest"
 	"github.com/DeLucca990/nautilus/internal/tools"
+	"github.com/DeLucca990/nautilus/internal/whisper"
 )
 
 type Bot struct {
@@ -25,6 +26,9 @@ type Bot struct {
 	approvals *Approvals
 	tg        *bot.Bot
 	username  string // the bot's own, to recognise a mention in a group
+
+	ears    transcriber   // nil when there is no Whisper
+	hearing chan struct{} // one audio transcribed at a time
 
 	headliner *headliner // nil when natural language is off: the digest goes without a headline
 	digestMu  sync.Mutex // one digest at a time, so two never read and write the state at once
@@ -39,11 +43,14 @@ func New(cfg Config) (*Bot, error) {
 		}
 	}
 
-	b := &Bot{cfg: cfg, approvals: NewApprovals(cfg.ApprovalTimeout), digest: digest.Get}
+	b := &Bot{cfg: cfg, approvals: NewApprovals(cfg.ApprovalTimeout), digest: digest.Get, hearing: make(chan struct{}, 1)}
 	b.tools = tools.New(b.approvals.Ask)
 	if cfg.LLM {
 		b.agent = NewAgent(cfg, b.tools)
 		b.headliner = newHeadliner(cfg.DigestModel)
+	}
+	if cfg.WhisperURL != "" {
+		b.ears = whisper.New(cfg.WhisperURL, cfg.WhisperKey)
 	}
 
 	ledger, err := OpenLedger(cfg.LedgerPath, time.Now())
@@ -90,6 +97,15 @@ func (b *Bot) Run(ctx context.Context) {
 		len(b.cfg.AllowedUsers), len(b.cfg.AdminUsers), len(b.tools.Tools()), mode)
 	if len(b.cfg.AdminUsers) == 0 {
 		log.Printf("%s is not set: removals, restarts and configuration changes are refused for everyone", AdminUsersEnv)
+	}
+
+	switch {
+	case b.ears == nil:
+		log.Printf("no voice messages (%s not set)", WhisperURLEnv)
+	case b.agent == nil:
+		log.Printf("no voice messages: %s is set, but what is heard goes to Claude and there is no Anthropic credential", WhisperURLEnv)
+	default:
+		log.Printf("transcribing voice messages at %s", b.cfg.WhisperURL)
 	}
 
 	budget := "no daily budget"
@@ -152,6 +168,8 @@ func (b *Bot) handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 		b.onCallback(ctx, u.CallbackQuery)
 	case u.Message != nil && u.Message.Text != "":
 		b.onText(ctx, u.Message)
+	case u.Message != nil && (u.Message.Voice != nil || u.Message.Audio != nil):
+		b.onVoice(ctx, u.Message)
 	}
 }
 
@@ -176,12 +194,9 @@ func (b *Bot) onText(ctx context.Context, msg *models.Message) {
 	name, _ := parseCommand(text)
 	switch name {
 	case "":
-		if msg.Chat.Type != models.ChatTypePrivate {
-			text = speaker(msg) + ": " + text
-		}
-		b.ask(ctx, chatID, msg.From.ID, speaker(msg), replied(msg, b.tg.ID())+text)
+		b.onPlainWords(ctx, msg, text)
 	case "start", "help":
-		b.sendHTML(ctx, chatID, helpText(b.agent != nil, admin))
+		b.sendHTML(ctx, chatID, b.help(msg.From.ID))
 	case "reset":
 		if b.agent != nil {
 			b.agent.Reset(chatID)
@@ -197,11 +212,22 @@ func (b *Bot) onText(ctx context.Context, msg *models.Message) {
 	default:
 		cmd, ok := findCommand(name)
 		if !ok {
-			b.sendHTML(ctx, chatID, helpText(b.agent != nil, admin))
+			b.sendHTML(ctx, chatID, b.help(msg.From.ID))
 			return
 		}
 		b.runCommand(ctx, chatID, msg.From.ID, speaker(msg), cmd)
 	}
+}
+
+func (b *Bot) onPlainWords(ctx context.Context, msg *models.Message, text string) {
+	if msg.Chat.Type != models.ChatTypePrivate {
+		text = speaker(msg) + ": " + text
+	}
+	b.ask(ctx, msg.Chat.ID, msg.From.ID, speaker(msg), replied(msg, b.tg.ID())+text)
+}
+
+func (b *Bot) help(userID int64) string {
+	return helpText(b.agent != nil, b.ears != nil, b.cfg.IsAdmin(userID))
 }
 
 func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName string, cmd command) {
@@ -242,7 +268,7 @@ func (b *Bot) runCommand(ctx context.Context, chatID, userID int64, userName str
 
 func (b *Bot) ask(ctx context.Context, chatID, userID int64, name, text string) {
 	if b.agent == nil {
-		b.sendHTML(ctx, chatID, helpText(false, b.cfg.IsAdmin(userID)))
+		b.sendHTML(ctx, chatID, b.help(userID))
 		return
 	}
 	if spent, over := b.budgetSpent(time.Now()); over {

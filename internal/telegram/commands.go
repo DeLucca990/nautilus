@@ -51,7 +51,7 @@ func parseCommand(text string) (name, target string) {
 	return strings.ToLower(name), target
 }
 
-func helpText(llm, admin bool) string {
+func helpText(llm, voice, admin bool) string {
 	var b strings.Builder
 	b.WriteString("<b>Nautilus</b>\n\n")
 	for _, c := range append(toolCommands, otherCommands...) {
@@ -63,8 +63,11 @@ func helpText(llm, admin bool) string {
 			example, limit = "adiciona Duna ao Radarr", " Remover, reiniciar e mudar configurações fica com os administradores."
 		}
 		b.WriteString("\nOu escreva em linguagem natural: <i>por que o Dune não baixou?</i>, " +
-			"<i>" + example + "</i>. Ações que mudam algo pedem sua aprovação antes." + limit + "\n\n" +
-			"Em grupo, eu só respondo a comandos, a uma @menção ou a uma resposta a mensagem minha.")
+			"<i>" + example + "</i>. Ações que mudam algo pedem sua aprovação antes." + limit + "\n\n")
+		if voice {
+			b.WriteString("Também pode falar, num áudio de até 2 minutos; em grupo, respondendo a uma mensagem minha.\n\n")
+		}
+		b.WriteString("Em grupo, eu só respondo a comandos, a uma @menção ou a uma resposta a mensagem minha.")
 	} else {
 		b.WriteString("\nLinguagem natural está desligada: defina ANTHROPIC_API_KEY no servidor do bot para ligar.")
 	}

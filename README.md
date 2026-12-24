@@ -71,6 +71,9 @@ and the system bus — so it answers about the machine, not the container. It ke
 `/status`, `/disk`, `/docker`, `/queue` and `/sessions` call one tool each and cost nothing;
 `/help` lists the rest. Anything else goes to Claude with every tool this install has. The admins get a digest of the last day at 17:00.
 
+With a [Whisper](docs/modules/telegram.md#voice-messages) container of your own, what you would
+write to Claude can be said in a voice message instead.
+
 Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr appear only when their key is in the `.env`, and
 container exec and restart only for the containers `NAUTILUS_ALLOW_CONTAINER_NAMES` names.
 Nothing that changes the server — adding a film, restarting a container — runs before you approve

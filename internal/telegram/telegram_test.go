@@ -19,7 +19,7 @@ func setEnv(t *testing.T, kv map[string]string) {
 	t.Helper()
 	for _, k := range []string{TokenEnv, AllowedUsersEnv, AdminUsersEnv, AllowedChatsEnv, ModelEnv, EffortEnv,
 		ApprovalTimeoutEnv, anthropicKeyEnv, anthropicTokenEnv,
-		DigestAtEnv, DigestChatsEnv, DigestModelEnv, DigestStatePathEnv, DailyBudgetEnv, LedgerPathEnv,
+		DigestAtEnv, DigestChatsEnv, DigestModelEnv, DigestStatePathEnv, DailyBudgetEnv, LedgerPathEnv, WhisperURLEnv, WhisperKeyEnv,
 		"STATE_DIRECTORY", "XDG_STATE_HOME"} {
 		t.Setenv(k, kv[k])
 	}

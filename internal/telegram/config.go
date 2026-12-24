@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/DeLucca990/nautilus/internal/whisper"
 )
 
 const (
@@ -25,6 +27,8 @@ const (
 	DigestStatePathEnv = "TELEGRAM_DIGEST_STATE_PATH"
 	DailyBudgetEnv     = "TELEGRAM_DAILY_BUDGET_USD"
 	LedgerPathEnv      = "TELEGRAM_LEDGER_PATH"
+	WhisperURLEnv      = "WHISPER_URL"
+	WhisperKeyEnv      = "WHISPER_API_KEY"
 
 	anthropicKeyEnv   = "ANTHROPIC_API_KEY"
 	anthropicTokenEnv = "ANTHROPIC_AUTH_TOKEN"
@@ -60,6 +64,9 @@ type Config struct {
 
 	LedgerPath  string
 	DailyBudget float64
+
+	WhisperURL string
+	WhisperKey string
 }
 
 type DailyAt struct{ Hour, Minute int }
@@ -77,6 +84,8 @@ func LoadConfig() (Config, error) {
 		ApprovalTimeout: defaultApprovalTimeout,
 		LLM:             env(anthropicKeyEnv) != "" || env(anthropicTokenEnv) != "",
 		DigestModel:     envOr(DigestModelEnv, defaultDigestModel),
+		WhisperURL:      env(WhisperURLEnv),
+		WhisperKey:      env(WhisperKeyEnv),
 	}
 
 	if cfg.Token == "" {
@@ -143,6 +152,12 @@ func LoadConfig() (Config, error) {
 			problems = append(problems, fmt.Sprintf("%s=%q: must be a positive amount of dollars such as 1.50", DailyBudgetEnv, raw))
 		} else {
 			cfg.DailyBudget = v
+		}
+	}
+
+	if cfg.WhisperURL != "" {
+		if err := whisper.CheckURL(cfg.WhisperURL); err != nil {
+			problems = append(problems, fmt.Sprintf("%s=%q: %v", WhisperURLEnv, cfg.WhisperURL, err))
 		}
 	}
 

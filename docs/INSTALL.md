@@ -81,6 +81,21 @@ docker compose pull && docker compose up -d   # update
 | `1.2.3` | that release, for good |
 | `edge` | the newest commit on `main`, not yet released |
 
+## Voice messages
+
+With a [Whisper container](modules/telegram.md#voice-messages) on the same host, set `WHISPER_URL`
+in the `.env`, and `WHISPER_API_KEY` if it has an `API_KEY`. `compose.yml` stays as it is: under
+`network_mode: host` the bot reaches Whisper at the port it **publishes** on the host, as it does
+the `*arr`s, and cannot join a Docker network. A Whisper that only shares a network with other
+containers needs a port of its own published, and `127.0.0.1` is enough:
+
+```yaml
+services:
+  whisper:
+    ports:
+      - "127.0.0.1:9000:9000"   # WHISPER_URL=http://localhost:9000/asr?…
+```
+
 ## What the container is given
 
 Nothing in the container is privileged: it adds no capabilities, its filesystem is read-only, and

@@ -23,7 +23,8 @@ next to it:
 ```
 cmd/nautilus-bot/main.go     .env loading, signal handling
 internal/dotenv/             .env → process environment, before registration
-internal/telegram/           the chat — commands, Claude, approval buttons, the daily digest
+internal/telegram/           the chat — commands, Claude, voice messages, approval buttons, the daily digest
+internal/whisper/            speech to text                     (whisper-asr-webservice's HTTP API)
 internal/tools/              what the bot can do — registration, handlers, rendering, approval,
                              procedures and resources
 internal/overview/           every cheap check at once          (composes the collectors below)
@@ -429,6 +430,8 @@ silent. Silent truncation reads as a complete answer.
 | Prowlarr search / indexer test | 2 min | goes out to the sites, some behind Cloudflare and FlareSolverr |
 | Prowlarr indexer catalogue | 1 min to read, kept 1h | several megabytes, and it changes when Prowlarr updates, not between calls |
 | Prowlarr indexer numbers | last 7 days | |
+| Voice message | 2 min of audio, 20 MB | the size is the most Telegram lets a bot download |
+| Voice transcription | 3 min, one at a time | downloading, waiting for the turn and Whisper's work, together |
 | Bazarr API timeout | 15s | answered from its own database |
 | Bazarr provider search / download | 3 min | fans out to every subtitle site over the internet, and older versions answer only once all have |
 | Bazarr audio sync | 5 min | decodes the whole audio track |
@@ -489,5 +492,6 @@ silent. Silent truncation reads as a complete answer.
 | Add a Telegram command | `toolCommands` in `internal/telegram/commands.go` |
 | Change how an approval looks or who may answer it | `internal/telegram/approvals.go` |
 | Change the bot's model, system prompt or history limits | `internal/telegram/agent.go` |
+| Change what voice messages are accepted, or how they are answered | `internal/telegram/voice.go` |
 | Change what the digest reports, or what counts as late | `internal/digest/digest.go` |
 | Change how the bot writes the digest, compares days or asks for its headline | `internal/telegram/digest.go` |

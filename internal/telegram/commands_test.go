@@ -49,9 +49,16 @@ func newFakeBotAPI(t *testing.T) *fakeBotAPI {
 		r.ParseMultipartForm(1 << 20)
 		method := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 
+		if strings.HasPrefix(r.URL.Path, "/file/") {
+			fmt.Fprint(w, "OggS")
+			return
+		}
+
 		w.Header().Set("Content-Type", "application/json")
 		switch method {
-		case "sendMessage", "sendDocument":
+		case "getFile":
+			fmt.Fprint(w, `{"ok":true,"result":{"file_id":"f","file_path":"voice/file_1.oga"}}`)
+		case "sendMessage", "sendDocument", "editMessageText":
 			f.mu.Lock()
 			if method == "sendDocument" {
 				f.sent = append(f.sent, "file:"+r.FormValue("caption"))

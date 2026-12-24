@@ -6,7 +6,8 @@ answers on Telegram, and calls the tools in `internal/tools` directly.
 ```
 Telegram ──long polling──▶ bin/nautilus-bot
                               ├─ Claude API       picks the tools for a question in plain words
-                              └─ internal/tools   runs them: Docker, systemd, the *arrs…
+                              ├─ internal/tools   runs them: Docker, systemd, the *arrs…
+                              └─ Whisper          optional: turns voice messages into text
 ```
 
 ---
@@ -75,6 +76,8 @@ ANTHROPIC_API_KEY=sk-ant-...        # optional: without it, commands only
 | `TELEGRAM_DIGEST_STATE_PATH` | see below | the file the digest keeps its totals in |
 | `TELEGRAM_DAILY_BUDGET_USD` | — | the most a day's model responses may cost before natural language pauses until midnight — see [Spending](#spending-cost-and-the-daily-budget) |
 | `TELEGRAM_LEDGER_PATH` | beside the digest's file | the file every model response's cost is kept in |
+| `WHISPER_URL` | — | where [voice messages](#voice-messages) are transcribed, parameters included; without it they are not |
+| `WHISPER_API_KEY` | — | the `API_KEY` of the Whisper container, when it has one |
 
 Every write asks first, per command — there is no setting that skips that.
 
@@ -178,7 +181,7 @@ update, `make build && sudo systemctl restart nautilus-bot`. `StateDirectory=` g
 ledger](#spending-cost-and-the-daily-budget).
 
 It needs no inbound port. Long polling only opens connections outwards, to
-`api.telegram.org` and `api.anthropic.com`, so it works on a host that is
+`api.telegram.org`, `api.anthropic.com` and your own services, so it works on a host that is
 reachable only on the tailnet.
 
 ### Or in Docker
@@ -334,6 +337,40 @@ tokens pays five times the rates for all of it. When a fallback answered, each a
 of the model that ran it, from `usage.iterations`. The journal's running total
 resets when the process restarts; the [ledger](#spending-cost-and-the-daily-budget)
 does not.
+
+### Voice messages
+
+With `WHISPER_URL` set, a voice message or an audio file of up to two minutes is transcribed and
+then goes to Claude exactly as if its text had been typed, under the same admin rule, approvals
+and daily budget. The bot answers "🎙️ Ouvindo…", turns that into what it heard, and carries on:
+
+```
+🎙️ «Por que o Dune não baixou?»
+```
+
+What was heard never runs as a command. In a group, only an audio sent as a reply to one of the
+bot's messages is heard. Voice needs natural language: without an Anthropic credential the bot
+answers an audio with the help.
+
+The transcription is made by a
+[whisper-asr-webservice](https://github.com/ahmetoner/whisper-asr-webservice) of your own, so the
+audio goes to nobody but Telegram and it, and is not kept; only the text goes to Claude.
+Transcribing costs nothing, and the question costs what a typed one does. One audio is
+transcribed at a time.
+
+`WHISPER_URL` is the whole address the audio is posted to, and its parameters are Whisper's:
+
+```sh
+WHISPER_URL=http://localhost:9000/asr?language=pt&output=txt&vad_filter=true
+WHISPER_API_KEY=...      # the container's API_KEY, when it has one
+```
+
+`language` spares it from guessing on a short audio; `output` can only be `txt`; `vad_filter`, of
+the `faster_whisper` engine, skips silence, where Whisper is prone to making words up.
+
+The bot runs on the host's network, in Docker or out of it, so the address is `localhost` and the
+port Whisper **publishes** on the host, not its container's name — see
+[INSTALL.md](../INSTALL.md#voice-messages).
 
 ### Spending, `/cost` and the daily budget
 
@@ -551,6 +588,8 @@ through Telegram, from anywhere.
 | A friend's button press does nothing | Only the person whose request raised an approval can answer it |
 | Claude says an action needs an admin | The sender is not in `TELEGRAM_ADMIN_USER_IDS` |
 | "Não tenho radarr_queue_status…" | The service behind that command has no key in the `.env` |
+| "Ainda não ouço áudios" | No `WHISPER_URL` in the bot's environment |
+| "o serviço de transcrição falhou" | The log says why. `connection refused` or `no such host`: `WHISPER_URL` is not the port Whisper publishes on the host. `401`: `WHISPER_API_KEY` is not its `API_KEY` |
 | "Linguagem natural está desligada" | No `ANTHROPIC_API_KEY` in the bot's environment |
 | An approval shows "Expirou sem resposta" | Nobody pressed within `TELEGRAM_APPROVAL_TIMEOUT`; nothing was done |
 | "Ainda estou no pedido anterior" | The previous question is still running, usually waiting on an approval further up the chat |
