@@ -8,7 +8,7 @@ next to it:
 
 | Module | Design notes | Tool reference |
 | --- | --- | --- |
-| System and systemd | [modules/system.md](modules/system.md) | [tools/SYSTEM.md](tools/SYSTEM.md) |
+| Media disk | [modules/system.md](modules/system.md) | [tools/SYSTEM.md](tools/SYSTEM.md) |
 | Docker | [modules/docker.md](modules/docker.md) | [tools/DOCKER.md](tools/DOCKER.md) |
 | Radarr | [modules/radarr.md](modules/radarr.md) | [tools/RADARR.md](tools/RADARR.md) |
 | Sonarr | [modules/sonarr.md](modules/sonarr.md) | [tools/SONARR.md](tools/SONARR.md) |
@@ -30,8 +30,7 @@ internal/tools/              what the bot can do — registration, handlers, ren
 internal/overview/           every cheap check at once          (composes the collectors below)
 internal/digest/             what happened over a window        (composes the same, and the overview)
 internal/quality/            "4k" → the quality profile for it  (shared by radarr and sonarr)
-internal/system/             host, CPU, memory, disk            (gopsutil)
-internal/services/           systemd units                      (systemctl)
+internal/system/             the media disk, uptime             (gopsutil)
 internal/containers/         docker                             (Engine API over the unix socket)
 internal/radarr/             radarr                             (v3 HTTP API)
 internal/sonarr/             sonarr                             (v3 HTTP API)
@@ -60,10 +59,10 @@ Everything is registered in `internal/tools/register.go`:
 
 ```go
 Add(s, Tool{
-    Name:        "system_disk_usage",
+    Name:        "docker_container_status",
     Everyone:    true,
     Description: "...",
-}, handleDiskStats)
+}, handleContainerStatus)
 ```
 
 `Add` is generic over the handler's input type. From that Go type it generates
@@ -72,8 +71,9 @@ derived from the struct — it cannot drift from the code. `jsonschema:"..."`
 struct tags become field descriptions:
 
 ```go
-type diskInput struct {
-    IncludeAll bool `json:"include_all,omitempty" jsonschema:"if true, includes pseudo-filesystems, snaps and duplicate mounts that are normally filtered out"`
+type containersInput struct {
+    Names      []string `json:"names,omitempty" jsonschema:"specific container names to inspect; these are always reported whatever their state. When empty, running containers plus anything needing attention are returned"`
+    IncludeAll bool     `json:"include_all,omitempty" jsonschema:"if true, also returns containers that stopped cleanly"`
 }
 ```
 
@@ -93,9 +93,8 @@ unknown or misspelt one is an error rather than silently dropped. The text is
 the whole answer: Claude and the commands get the same one. An error goes to
 Claude as a failed tool result, in its own words.
 
-Rendering is deliberate, not decorative: `system_disk_usage` returns a `df`-style
-table and `system_memory_stats` a `free`-style one, because that shape is dense
-and already familiar. The shared table renderer lives in
+Rendering is deliberate, not decorative: `docker_container_status` returns a
+`docker ps`-style table, because that shape is dense and already familiar. The shared table renderer lives in
 `internal/tools/render.go`.
 
 ### Who may call it
@@ -190,9 +189,8 @@ applied to a collector whose sources are collectors.
 **Every warning it reports is the one that area's own tool produced, unchanged.**
 That is what stops the overview and the tool behind it from ever disagreeing, and
 it is why the overview cannot be the place a new judgement is invented. It makes
-exactly two of its own, both stated where they are computed and both conditions
-no existing collector calls a warning: a writable filesystem over 90%, and memory
-over 90% or swap over 50%.
+exactly one of its own, stated where it is computed and a condition no existing
+collector calls a warning: the media disk over 90%.
 
 **It drops warnings in exactly one place, and that is a different act from
 altering one.** Jellyfin's health collector marks its encoding findings as
@@ -206,14 +204,10 @@ reports every one of them. And the condition stops being standing the moment
 something is paying for it, which arrives in the overview anyway — as a
 software-transcode warning out of the session list.
 
-Two distinctions it holds that a simple aggregate would lose:
+One distinction it holds that a simple aggregate would lose:
 
 - **Absent is not failed.** A host with no Docker daemon and a host whose Docker
   daemon is refusing connections are different answers with different fixes.
-- **Fullest is not filling up.** The disk section is about the fullest filesystem
-  something can still *write* to. A read-only mount at 100% is an ISO or a
-  squashfs image, and reporting it is how a monitor teaches its reader to ignore
-  it.
 
 ### The digest is the overview over time, and remembers nothing
 
@@ -227,8 +221,8 @@ timestamped — an import, a failure, a release date, a sign-in — filtered to 
 window, or a reading of the machine now. Nothing is "since the last call",
 because a report that remembered would answer one person differently depending
 on what another had asked before. Comparing today with yesterday is the
-caller's job, and `Totals` is what it is given to do it with: disk use per
-writable filesystem, subtitles wanted, failing indexers, container restart
+caller's job, and `Totals` is what it is given to do it with: use of the
+media disk, subtitles wanted, failing indexers, container restart
 counts. The scheduled digest keeps those in a file of its own
 ([modules/telegram.md](modules/telegram.md#the-daily-digest)).
 
@@ -402,11 +396,9 @@ what the human read and what the code then did.**
 
 ### 4.4 Untrusted input that reaches something that executes
 
-Two places take a model-supplied string toward execution, and each is handled in
+One place takes a model-supplied string toward execution, and it is handled in
 its module:
 
-- **systemd unit names** reach `systemctl`'s argv —
-  [modules/system.md](modules/system.md#running-systemctl)
 - **container names** never reach a request path at all —
   [modules/docker.md](modules/docker.md#no-caller-supplied-string-reaches-a-request-path)
 
@@ -417,8 +409,7 @@ silent. Silent truncation reads as a complete answer.
 
 | Bound | Value | Why |
 |---|---|---|
-| `systemctl` timeout | 5s | systemd wedged would otherwise block the call |
-| Docker API timeout | 5s | same, for an unresponsive daemon |
+| Docker API timeout | 5s | an unresponsive daemon would otherwise block the call |
 | statfs timeout | 2s | a dead NFS mount hangs statfs for minutes and ignores `ctx` |
 | exec timeout | 30s default, 120s max | |
 | exec output | 16 KiB, truncation reported | |

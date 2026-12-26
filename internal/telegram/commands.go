@@ -14,10 +14,6 @@ type command struct {
 }
 
 var toolCommands = []command{
-	{name: "status", description: "O que precisa de atenção no servidor", tools: []string{"nautilus_overview"}},
-	{name: "disk", description: "Uso de disco e inodes", tools: []string{"system_disk_usage"}},
-	{name: "memory", description: "Memória e swap", tools: []string{"system_memory_stats"}},
-	{name: "docker", description: "Status dos containers", tools: []string{"docker_container_status"}},
 	{name: "queue", description: "Filas de download do Radarr e do Sonarr", tools: []string{"radarr_queue_status", "sonarr_queue_status"}},
 	{name: "sessions", description: "Quem está assistindo no Jellyfin", tools: []string{"jellyfin_active_sessions"}},
 }

@@ -77,7 +77,7 @@ func renderDigest(d digest.Digest) string {
 		fmt.Fprintf(&b, "\nfailing indexers: %d\n", *t.FailingIndexers)
 	}
 	if len(t.Disks) > 0 {
-		b.WriteString("\nwritable filesystems:\n")
+		b.WriteString("\nmedia disk:\n")
 		for _, disk := range t.Disks {
 			fmt.Fprintf(&b, "  %s %.0f%% (%s of %s)\n", disk.Mountpoint, disk.UsedPercent,
 				system.CompactBytes(disk.UsedBytes), system.CompactBytes(disk.TotalBytes))

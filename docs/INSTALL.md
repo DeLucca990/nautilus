@@ -1,11 +1,11 @@
 # Running it in Docker
 
 One image, [`pedrodl/nautilus`](https://hub.docker.com/r/pedrodl/nautilus), for amd64 and arm64,
-holds one binary, `/nautilus-bot`. It is Debian slim because the bot runs `systemctl`.
+holds one binary, `/nautilus-bot`, on Debian slim.
 
-The bot watches the machine it runs on, so its container is given that machine — its
-network, its processes, its filesystems read-only, the Docker socket and the system bus. Each is
-[explained below](#what-the-container-is-given). It is for a **Linux host running systemd**; on Docker
+The bot watches the media services of the machine it runs on, so its container is given that
+machine's network, the media folder read-only and the Docker socket. Each is
+[explained below](#what-the-container-is-given). It is for a **Linux host**; on Docker
 Desktop it would report the desktop's VM.
 
 ## The `.env`
@@ -21,6 +21,7 @@ getent group docker | cut -d: -f3   # → DOCKER_GID
 | Variable | |
 | --- | --- |
 | `DOCKER_GID` | **required**: the id of the host's `docker` group, which the container joins to reach the socket |
+| `MEDIA_ROOT` | the folder the media is kept in, whose disk is watched — `/home/ubuntu/media` unless set |
 | `SERVER_URL` and the API keys | the services to include — `http://localhost` reaches the ports the `*arr`s publish |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_IDS` | **required**: the bot, and who may use it — [the rest of its settings](modules/telegram.md#2-the-env) |
 
@@ -47,23 +48,19 @@ No source needed: the `.env` above, an empty `data` folder beside it (`mkdir dat
 
 ```yaml
 services:
-  nautilus-bot:
+  nautilus:
     image: pedrodl/nautilus:latest
-    container_name: nautilus-bot
+    container_name: nautilus
     env_file: .env
     network_mode: host
-    pid: host
     user: "1000:1000"
     group_add: ["${DOCKER_GID}"]
     environment:
-      - HOST_ROOT=/host
-      - HOST_ETC=/host/etc
+      - MEDIA_ROOT=${MEDIA_ROOT:-/home/ubuntu/media}
     volumes:
       - ./data:/data
-      - /:/host:ro,rslave
+      - ${MEDIA_ROOT:-/home/ubuntu/media}:${MEDIA_ROOT:-/home/ubuntu/media}:ro
       - /var/run/docker.sock:/var/run/docker.sock
-      - /run/dbus:/run/dbus:ro
-      - /run/systemd/system:/run/systemd/system:ro
     read_only: true
     tmpfs: [/tmp]
     restart: unless-stopped
@@ -104,12 +101,9 @@ it runs as an ordinary user. What it can see of the host is what these lines han
 | In `compose.yml` | For | Without it |
 | --- | --- | --- |
 | `network_mode: host` | the `.env` meaning what it does outside Docker: `SERVER_URL=http://localhost` reaches the `*arr`s, and the hostname is the host's | `localhost` is the container; the `*arr`s need the host's address |
-| `pid: host` | `/proc/1/mountinfo` being the host's mounts, and the process count the host's | the disks listed are the container's own |
-| `/:/host:ro,rslave`, `HOST_ROOT=/host` | each of those mountpoints statted at `/host/<mountpoint>`; `rslave` lets a disk mounted later appear | every disk row is an error |
-| `HOST_ETC=/host/etc` | the OS in `system_host_info` read from the host's `os-release` | it names the image's Debian |
+| `MEDIA_ROOT`, mounted `:ro` at its own path | `system_disk_usage`: how full the disk holding that folder is | with neither, there is no disk check; with the variable alone, the check fails |
 | `/var/run/docker.sock`, `group_add: DOCKER_GID` | the Docker tools | they report that there is no Docker daemon |
-| `/run/dbus`, `/run/systemd/system` | `system_service_status`: `systemctl` reaches the host's systemd over the system bus, as an unprivileged user — `list-units` and `show`, the two verbs it ever runs, are open to anyone there | services read as absent: *"in a container, mount the host's /run/systemd/system and /run/dbus"* |
-| `user: "1000:1000"` | statting a mountpoint under a home directory, which only its owner can reach — as the systemd unit's `User=` did — and owning `data/` | that mountpoint's row says *permission denied* |
+| `user: "1000:1000"` | owning `data/`, and reading a media folder only its owner can reach | the bot does not start, or the disk check says *permission denied* |
 | `./data:/data` | [the bot's files](#the-bots-files) | the bot does not start: its filesystem is read-only |
 
 The Docker socket is the one that matters: whoever can talk to it is root on the host, in a
@@ -139,7 +133,7 @@ Installed when these files were kept in a volume, `nautilus-bot-data`, they move
 with the bot stopped:
 
 ```sh
-docker compose stop nautilus-bot
+docker compose stop nautilus
 mkdir -p data
 docker run --rm -v nautilus-bot-data:/from:ro -v "$PWD/data":/to alpine \
   sh -c "cp -a /from/. /to/ && chown -R $(id -u):$(id -g) /to"
@@ -200,7 +194,8 @@ sed -i 's/^HOMELAB_MCP_/NAUTILUS_/' .env
 | --- | --- |
 | `required variable DOCKER_GID is missing a value` | the `.env` has no `DOCKER_GID` |
 | `cannot access the docker socket … permission denied` | `DOCKER_GID` is not the socket's group: `stat -c %g /var/run/docker.sock` |
-| `path / is mounted on / but it is not a shared or slave mount` | a host whose `/` is not shared (systemd's default is shared): drop `,rslave` |
-| a disk row saying *permission denied* | `user:` cannot reach that mountpoint: make it the owner's `id -u`:`id -g` |
+| the disk check saying *no such file or directory* | `MEDIA_ROOT` is set and not mounted: `compose.yml` needs the volume too |
+| the disk check saying *permission denied* | `user:` cannot reach `MEDIA_ROOT`: make it the owner's `id -u`:`id -g` |
+| the disk check reporting the system disk | `MEDIA_ROOT` is not where the media is: Docker creates a missing folder, empty, instead of failing |
 | `the bot's files go in /data, which it cannot write` | `data/` is not the bot's `user:` — Docker created it, as root, because it was missing: `sudo chown -R 1000:1000 data` |
 | `telegram: … 409 Conflict` | another process polls the same bot token — the systemd unit, or another install |

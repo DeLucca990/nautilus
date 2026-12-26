@@ -40,7 +40,7 @@ same way the tools are:
 
 ## Triage
 
-A read-only sweep of the machine, worst first.
+A read-only sweep of the media stack, worst first.
 
 The procedure starts at `nautilus_overview` and goes down only into the areas
 that flag, carrying the reading that each area needs and that its numbers do not
@@ -48,10 +48,6 @@ state on their own:
 
 - disk — inode exhaustion fails with `no space left on device` while `df` still
   shows free bytes
-- memory — read `available_bytes`, never `free_bytes`; Linux keeps idle RAM as
-  disk cache
-- services — a unit reading `active` with a climbing restart count is
-  crash-looping, not running
 - docker — exit code 137 is the OOM killer, and most images log to stdout, so
   there is no log file inside the container to go looking for
 - radarr / sonarr — health before queue: every indexer refusing to answer looks

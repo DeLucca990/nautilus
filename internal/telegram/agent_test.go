@@ -180,7 +180,7 @@ func TestAgentRefusesAdminToolForUser(t *testing.T) {
 func TestAgentRefusesBotLogsForUser(t *testing.T) {
 	claude := newFakeClaude(t,
 		message("tool_use", `[{"type":"tool_use","id":"tu_1","name":"docker_container_logs","input":{"container":"jellyfin"}},`+
-			`{"type":"tool_use","id":"tu_2","name":"docker_container_logs","input":{"container":"/nautilus-bot"}}]`),
+			`{"type":"tool_use","id":"tu_2","name":"docker_container_logs","input":{"container":"/nautilus"}}]`),
 		message("end_turn", `[{"type":"text","text":"Os logs do bot precisam de um admin."}]`),
 	)
 	approvals, _ := newApprovalHarness("y", 42, time.Second)
@@ -195,10 +195,10 @@ func TestAgentRefusesBotLogsForUser(t *testing.T) {
 	if !strings.Contains(string(second), "container=jellyfin") {
 		t.Errorf("another container's logs were refused too: %s", second)
 	}
-	if strings.Contains(string(second), "container=/nautilus-bot") {
+	if strings.Contains(string(second), "container=/nautilus") {
 		t.Fatalf("a user read the bot's logs: %s", second)
 	}
-	if !strings.Contains(string(second), "docker_container_logs was not called: the logs of nautilus-bot") || !strings.Contains(string(second), `"is_error":true`) {
+	if !strings.Contains(string(second), "docker_container_logs was not called: the logs of nautilus,") || !strings.Contains(string(second), `"is_error":true`) {
 		t.Errorf("the refusal did not reach Claude as an error: %s", second)
 	}
 }

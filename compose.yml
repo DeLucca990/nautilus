@@ -5,19 +5,15 @@ services:
     container_name: nautilus
     env_file: .env
     network_mode: host
-    pid: host
     user: "1000:1000"
     group_add:
       - "${DOCKER_GID:?set DOCKER_GID in .env to the docker group id: getent group docker | cut -d: -f3}"
     environment:
-      - HOST_ROOT=/host
-      - HOST_ETC=/host/etc
+      - MEDIA_ROOT=${MEDIA_ROOT:-/home/ubuntu/media}
     volumes:
       - ./data:/data
-      - /:/host:ro,rslave
+      - ${MEDIA_ROOT:-/home/ubuntu/media}:${MEDIA_ROOT:-/home/ubuntu/media}:ro
       - /var/run/docker.sock:/var/run/docker.sock
-      - /run/dbus:/run/dbus:ro
-      - /run/systemd/system:/run/systemd/system:ro
     read_only: true
     tmpfs:
       - /tmp

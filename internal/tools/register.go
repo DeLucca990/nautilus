@@ -10,6 +10,7 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 	"github.com/DeLucca990/nautilus/internal/radarr"
 	"github.com/DeLucca990/nautilus/internal/sonarr"
+	"github.com/DeLucca990/nautilus/internal/system"
 )
 
 func registerTools(s *Set) {
@@ -17,19 +18,17 @@ func registerTools(s *Set) {
 		Name:     "nautilus_overview",
 		Everyone: true,
 		Description: "Answers 'is anything wrong with this server' in ONE call. Runs every " +
-			"cheap check at once — disk, memory, systemd units, Docker containers, the " +
+			"cheap check at once — the media disk, Docker containers, the " +
 			"Radarr and Sonarr queues and health, what Jellyfin is streaming, whether Prowlarr's " +
 			"indexers are answering and whether Bazarr can reach its subtitle providers, where each " +
 			"is configured — and reports only what needs attention, naming the tool to call " +
 			"for the detail behind each line. Prefer this over calling the individual read " +
 			"tools one by one for any general question about the server's state: it is one " +
-			"round trip instead of seven, every warning is the one that area's own tool would " +
+			"round trip instead of one per area, every warning is the one that area's own tool would " +
 			"have given, and on a healthy machine the entire answer is a single line. A check " +
-			"that cannot run says so without withholding the others. It deliberately leaves " +
-			"out per-core CPU, which costs half a second and where a pinned core is not a " +
-			"fault — but where Jellyfin is configured the jellyfin line says how many streams " +
-			"are being re-encoded on the CPU, which is what that load usually is. Use " +
-			"system_cpu_cores when the question is about the cores themselves.",
+			"that cannot run says so without withholding the others. It does not measure CPU or " +
+			"memory — but where Jellyfin is configured the jellyfin line says how many streams " +
+			"are being re-encoded on the CPU, which is what load on this server usually is.",
 	}, handleOverview)
 
 	Add(s, Tool{
@@ -43,57 +42,23 @@ func registerTools(s *Set) {
 			"are late — due more than six hours ago and still without a file, as opposed to not " +
 			"out yet — what is due in the next 24 hours, who played what on Jellyfin and any " +
 			"failed sign-ins, where each is configured. It also returns totals worth comparing " +
-			"from one day to the next — disk use per writable filesystem, subtitles wanted, " +
+			"from one day to the next — use of the media disk, subtitles wanted, " +
 			"failing indexers, container restart counts. It keeps no state: it cannot say what " +
 			"changed since an earlier call, only what the services timestamped within the window. " +
 			"Use it for 'how was the night', 'what arrived today' or a daily report; use " +
 			"nautilus_overview for 'is anything wrong right now'.",
 	}, handleDigest)
 
-	Add(s, Tool{
-		Name:        "system_host_info",
-		Everyone:    true,
-		Description: "Returns general server information: hostname, operating system, kernel version, architecture and uptime.",
-	}, handleHostInfo)
-
-	Add(s, Tool{
-		Name:     "system_cpu_cores",
-		Everyone: true,
-		Description: "Returns the detailed usage of each CPU core individually, " +
-			"broken down into user, kernel, nice, interrupt and I/O wait time — " +
-			"the same breakdown htop shows per core. Takes about 500ms.",
-	}, handleCoreUsage)
-
-	Add(s, Tool{
-		Name:     "system_memory_stats",
-		Everyone: true,
-		Description: "Returns the server's RAM and swap usage. " +
-			"To assess memory pressure use 'available_bytes' and 'used_percent', " +
-			"never 'free_bytes' — Linux keeps idle RAM occupied with disk cache, " +
-			"so a low 'free_bytes' is normal and does not indicate a problem. Immediate response.",
-	}, handleMemoryStats)
-
-	Add(s, Tool{
-		Name:     "system_disk_usage",
-		Everyone: true,
-		Description: "Returns disk space usage per mountpoint, sorted from " +
-			"fullest to emptiest. By default it filters out pseudo-filesystems, snap packages " +
-			"and container layers, which show up as 100% full without that indicating a problem. " +
-			"Also includes inode usage: a disk can become unusable from inode exhaustion " +
-			"even with plenty of free bytes.",
-	}, handleDiskStats)
-
-	Add(s, Tool{
-		Name:     "system_service_status",
-		Everyone: true,
-		Description: "Returns the state of systemd service units — whether the services on " +
-			"this server are running. By default it scans every unit and reports only those " +
-			"needing attention (failed, stuck starting, or restarting), worst first; pass " +
-			"'units' to ask about specific ones by name. Reports the restart count, which is " +
-			"what distinguishes a service that is genuinely running from one that is " +
-			"crash-looping — the latter reads as active in any point-in-time check. " +
-			"Linux only; errors on hosts without systemd.",
-	}, handleServiceStatus)
+	if system.DiskConfigured() {
+		Add(s, Tool{
+			Name:     "system_disk_usage",
+			Everyone: true,
+			Description: "Returns how full the disk holding the media is — the one downloads land on " +
+				"and the library is served from. Also includes inode usage: a disk can become unusable " +
+				"from inode exhaustion even with plenty of free bytes. The server's other disks are not " +
+				"measured.",
+		}, handleDiskStats)
+	}
 
 	Add(s, Tool{
 		Name:     "docker_container_status",

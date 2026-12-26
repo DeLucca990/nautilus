@@ -6,7 +6,7 @@ import (
 	"github.com/DeLucca990/nautilus/internal/tools"
 )
 
-const botContainer = "nautilus-bot"
+const botContainer = "nautilus"
 
 func botLogs(tool string, args map[string]any) bool {
 	container, _ := args["container"].(string)
@@ -14,7 +14,6 @@ func botLogs(tool string, args map[string]any) bool {
 		strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(container), "/"), botContainer)
 }
 
-// A tool the bot does not have counts as admin only.
 func adminOnly(t *tools.Tool) bool { return t == nil || !t.Everyone }
 
 const (

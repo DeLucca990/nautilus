@@ -13,16 +13,12 @@ import (
 	"github.com/DeLucca990/nautilus/internal/jellyfin"
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 	"github.com/DeLucca990/nautilus/internal/radarr"
-	"github.com/DeLucca990/nautilus/internal/services"
 	"github.com/DeLucca990/nautilus/internal/sonarr"
 	"github.com/DeLucca990/nautilus/internal/system"
 )
 
 // A composition, not a new source of truth: every warning is the one its own collector
-// produced, except disk and memory, which no collector warns about.
-//
-// CPU is deliberately absent: it costs half a second to read, and a media server
-// transcoding looks exactly like one in trouble.
+// produced, except a full disk, which no collector warns about.
 
 const (
 	StatusAttention = "attention"
@@ -31,11 +27,7 @@ const (
 	StatusAbsent    = "absent"
 )
 
-const (
-	diskFullPercent   = 90.0
-	memoryFullPercent = 90.0
-	swapUsedPercent   = 50.0
-)
+const diskFullPercent = 90.0
 
 type Section struct {
 	Name   string `json:"name"`
@@ -63,8 +55,11 @@ type Report struct {
 func Get(ctx context.Context) Report {
 	start := time.Now()
 
-	checks := []func(context.Context) Section{checkDisk, checkMemory, checkServices, checkDocker}
+	checks := []func(context.Context) Section{checkDocker}
 
+	if system.DiskConfigured() {
+		checks = append(checks, checkDisk)
+	}
 	if radarr.Configured() {
 		checks = append(checks, checkRadarr)
 	}
@@ -127,78 +122,19 @@ func severity(status string) int {
 func checkDisk(ctx context.Context) Section {
 	s := Section{Name: "disk", Tool: "system_disk_usage"}
 
-	stats, err := system.GetDiskStats(ctx, false)
-	if err != nil {
-		return s.failed(err)
-	}
-	if len(stats.Filesystems) == 0 {
-		s.Status = StatusOK
-		s.Headline = "no filesystem to report"
-		return s
-	}
-
-	fullest := stats.Filesystems[0]
-	for _, fs := range stats.Filesystems {
-		if !fs.ReadOnly && fs.Error == "" {
-			fullest = fs
-			break
-		}
-	}
-	s.Headline = fmt.Sprintf("%s at %.0f%% (%s free)",
-		fullest.Mountpoint, fullest.UsedPercent, system.CompactBytes(fullest.FreeBytes))
-
-	s.Warnings = stats.Warnings
-	if fullest.UsedPercent >= diskFullPercent {
-		s.Warnings = append([]string{fmt.Sprintf(
-			"%s is %.0f%% full, %s left",
-			fullest.Mountpoint, fullest.UsedPercent, system.CompactBytes(fullest.FreeBytes))},
-			s.Warnings...)
-	}
-
-	return s.settled()
-}
-
-func checkMemory(ctx context.Context) Section {
-	s := Section{Name: "memory", Tool: "system_memory_stats"}
-
-	stats, err := system.GetMemoryStats(ctx)
+	d, err := system.GetMediaDisk(ctx)
 	if err != nil {
 		return s.failed(err)
 	}
 
-	s.Headline = fmt.Sprintf("%s of %s used, %s available",
-		system.IECBytes(stats.UsedBytes), system.IECBytes(stats.TotalBytes),
-		system.IECBytes(stats.AvailableBytes))
+	free := system.CompactBytes(d.FreeBytes)
+	s.Headline = fmt.Sprintf("%s at %.0f%% (%s free)", d.Path, d.UsedPercent, free)
 
-	s.Warnings = stats.Warnings
-	if stats.UsedPercent >= memoryFullPercent {
-		s.Warnings = append(s.Warnings, fmt.Sprintf(
-			"memory is %.0f%% used with only %s available to a new process",
-			stats.UsedPercent, system.IECBytes(stats.AvailableBytes)))
+	if d.UsedPercent >= diskFullPercent {
+		s.Warnings = append(s.Warnings,
+			fmt.Sprintf("%s is %.0f%% full, %s left", d.Path, d.UsedPercent, free))
 	}
-	if stats.Swap.Configured && stats.Swap.UsedPercent >= swapUsedPercent {
-		s.Warnings = append(s.Warnings, fmt.Sprintf(
-			"swap is %.0f%% used (%s) — the machine has been paging, which it only does "+
-				"once RAM has run out", stats.Swap.UsedPercent, system.IECBytes(stats.Swap.UsedBytes)))
-	}
-
-	return s.settled()
-}
-
-func checkServices(ctx context.Context) Section {
-	s := Section{Name: "services", Tool: "system_service_status"}
-
-	status, err := services.GetServiceStatus(ctx, nil, false)
-	if err != nil {
-		if errors.Is(err, services.ErrUnavailable) {
-			return s.absent("this host does not run systemd")
-		}
-		return s.failed(err)
-	}
-
-	s.Headline = fmt.Sprintf("%d units, %d active, %d failed",
-		status.TotalCount, status.ActiveCount, status.FailedCount)
-	s.Warnings = status.Warnings
+	s.Warnings = append(s.Warnings, d.Warnings...)
 
 	return s.settled()
 }

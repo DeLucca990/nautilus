@@ -8,6 +8,7 @@ import (
 	"github.com/DeLucca990/nautilus/internal/prowlarr"
 	"github.com/DeLucca990/nautilus/internal/radarr"
 	"github.com/DeLucca990/nautilus/internal/sonarr"
+	"github.com/DeLucca990/nautilus/internal/system"
 )
 
 // Each procedure depends on the same conditions as its tools: one whose third step
@@ -33,17 +34,16 @@ server it is the entire answer. Go down into an area only where it flags one,
 using the tool it names.
 
 What to look for in each, beyond what the tool says on its own:
+`)
 
-- disk (system_disk_usage) — a mount over 90% is the finding. Inode exhaustion
-  is the one to say out loud if it appears: that filesystem will fail with "no
-  space left on device" while df still shows free bytes.
-- memory (system_memory_stats) — read available_bytes and used_percent, never
-  free_bytes. Linux keeps idle RAM occupied with disk cache, so a low free is
-  normal and says nothing. Swap in use at all means the machine has already run
-  out once.
-- services (system_service_status) — read the restart count next to the state. A
-  unit that reads active with a climbing restart count is crash-looping, not
-  running, and no point-in-time check will ever say so.
+	if system.DiskConfigured() {
+		b.WriteString(`
+- disk (system_disk_usage) — over 90% is the finding. Inode exhaustion is the one
+  to say out loud if it appears: downloads and imports will fail with "no space
+  left on device" while df still shows free bytes.`)
+	}
+
+	b.WriteString(`
 - docker (docker_container_status, then docker_container_logs on whatever it
   flags) — exit code 137 is the OOM killer rather than an application error, and
   a container restarting every few seconds shows "Up 4 seconds". Most images log

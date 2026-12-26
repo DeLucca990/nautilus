@@ -143,8 +143,14 @@ func handleConfigurationResource(ctx context.Context) (string, error) {
 		"`nautilus_daily_digest` is always registered too: the same areas over the last day " +
 		"instead of right now — what arrived, what failed, what is late, what restarted.\n\n")
 
-	b.WriteString("## System (5 tools)\n\nAlways registered, all read-only: host info, CPU, " +
-		"memory, disk, systemd units. The systemd one is Linux-only and errors elsewhere.\n\n")
+	b.WriteString("## Media disk\n\n")
+	if system.DiskConfigured() {
+		b.WriteString("`system_disk_usage` is registered, read-only: the disk holding `" +
+			system.MediaRootEnv + "`. Nothing else about the machine is measured.\n\n")
+	} else {
+		b.WriteString("`system_disk_usage` is **not** registered: `" + system.MediaRootEnv +
+			"` is unset. It takes the folder the media is kept in.\n\n")
+	}
 
 	b.WriteString("## Docker\n\n")
 	b.WriteString("`docker_container_status` and `docker_container_logs` are always registered, " +

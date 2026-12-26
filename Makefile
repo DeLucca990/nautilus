@@ -23,4 +23,4 @@ down:
 	docker compose down
 
 logs:
-	docker compose logs -f nautilus-bot
+	docker compose logs -f nautilus

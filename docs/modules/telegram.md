@@ -6,7 +6,7 @@ answers on Telegram, and calls the tools in `internal/tools` directly.
 ```
 Telegram ──long polling──▶ bin/nautilus-bot
                               ├─ Claude API       picks the tools for a question in plain words
-                              ├─ internal/tools   runs them: Docker, systemd, the *arrs…
+                              ├─ internal/tools   runs them: Docker, the *arrs, Jellyfin…
                               └─ Whisper          optional: turns voice messages into text
 ```
 
@@ -27,7 +27,7 @@ Telegram ──long polling──▶ bin/nautilus-bot
 Off by default, and it takes three things:
 
 1. **The group's id in `TELEGRAM_ALLOWED_CHAT_IDS`.** Add the bot, send it
-   `/status` there, and the log names the group it ignored:
+   `/help` there, and the log names the group it ignored:
    `ignored a message in supergroup chat -1001234567890 ("Homelab"), which is not in TELEGRAM_ALLOWED_CHAT_IDS`.
    A group that becomes a supergroup gets a new id; the log will show it.
 2. **Everyone who should be able to ask in `TELEGRAM_ALLOWED_USER_IDS`.** The
@@ -106,7 +106,7 @@ Admin only is:
   changing a Prowlarr indexer. A tool is open to the rest only where
   `internal/tools/register.go` says `Everyone: true`; one that says nothing is
   admin only;
-- and one read: `docker_container_logs` for `nautilus-bot`, the bot's own
+- and one read: `docker_container_logs` for `nautilus`, the bot's own
   container, whose log names every user, what they asked for and what it cost.
   The other containers' logs stay open to everyone. The name is fixed
   (`botContainer` in `internal/telegram/access.go`): a bot whose container is
@@ -186,7 +186,7 @@ reachable only on the tailnet.
 
 ### Or in Docker
 
-`compose.yml` runs it with the host mounted read-only and the Docker socket
+`compose.yml` runs it with the media folder mounted read-only and the Docker socket
 ([INSTALL.md](../INSTALL.md)). The image sets `STATE_DIRECTORY=/data`, the
 variable systemd's `StateDirectory=` sets, so the digest's file and the
 ledger land in the `data` folder beside `compose.yml` with no other setting.
@@ -201,10 +201,6 @@ yours being down does not make the bot unhealthy.
 
 | Command | Tool |
 | --- | --- |
-| `/status` | `nautilus_overview` |
-| `/disk` | `system_disk_usage` |
-| `/memory` | `system_memory_stats` |
-| `/docker` | `docker_container_status` |
 | `/queue` | `radarr_queue_status`, `sonarr_queue_status` — whichever is configured |
 | `/sessions` | `jellyfin_active_sessions` |
 | `/digest` | the [daily digest](#the-daily-digest), now |
@@ -246,7 +242,7 @@ diagnose in.
   prefix every request is cached on, and invalidate the model's earlier
   reasoning.
 - **Replies** — a question sent with Telegram's *Reply* reaches Claude with the
-  message it answers in front of it, so *"o que é esse erro?"* on a `/status`
+  message it answers in front of it, so *"o que é esse erro?"* on a `/queue`
   output, an approval, the digest or an answer from yesterday points at
   something Claude can read. Without it Claude would see only the question:
   commands and the digest never enter the history, and the history is gone
@@ -298,7 +294,7 @@ Every answer Claude writes ends with what it cost, in italics, so the price
 of a question is in front of whoever asked it:
 
 ```
-A memória está tranquila: 7,7Gi livres de 24Gi, swap sem uso.
+O disco de mídia está tranquilo: 412G livres de 916G.
 
 ≈ US$ 0,0120 · 31.240 tokens: 1.020 entrada, 28.100 cache lido, 2.120 saída
 ```
@@ -308,13 +304,13 @@ way they are billed: fresh input, input read from the cache (the tool list,
 the system prompt and the history, at a fraction of the price), input written
 to it, and output, which includes the thinking. A turn that fails after some
 steps says what those cost, under the error: *"gasto antes da falha: ≈ US$
-…"*. A command (`/status`, `/disk`) calls no model and has no footer.
+…"*. A command (`/queue`, `/sessions`) calls no model and has no footer.
 
 In the journal, each tool Claude calls is one line, and each question ends with
 one line saying whether it was answered and what it cost:
 
 ```
-user 8683784233 (Ana Lima) → system_memory_stats
+user 8683784233 (Ana Lima) → system_disk_usage
 user 8683784233 (Ana Lima): answered in 2 steps, $0.0120 ($0.4310 since start)
 ```
 
@@ -471,8 +467,8 @@ and log lines in the report come from outside; the prompt tells the model they
 are data, and since the headline is the only thing it writes, the worst a
 planted instruction can do is a misleading sentence above the true list.
 
-**Yesterday is a file.** The report itself keeps no state. After each scheduled digest it appends that day's totals — disk use per
-writable filesystem, subtitles wanted, failing indexers, container restarts —
+**Yesterday is a file.** The report itself keeps no state. After each scheduled digest it appends that day's totals — use of the
+media disk, subtitles wanted, failing indexers, container restarts —
 to a JSON file, keeping the last 30, and the next digest reads them back:
 
 - *"desde ontem"* compares with the newest digest at least 12 hours old, so a

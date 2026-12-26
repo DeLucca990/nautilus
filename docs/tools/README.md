@@ -8,7 +8,7 @@ they are built the way they are, see [`docs/modules/`](../modules/) and
 | --- | --- | --- |
 | Overview | 1, read-only, spans every family | [below](#nautilus_overview) |
 | Digest | 1, read-only, spans every family over a window of time | [below](#nautilus_daily_digest) |
-| System | 5, all read-only | [SYSTEM.md](SYSTEM.md) |
+| Media disk | 1, read-only | [SYSTEM.md](SYSTEM.md) |
 | Docker | 4 — 2 read-only, 2 opt-in actions | [DOCKER.md](DOCKER.md) |
 | Radarr | 15 — 8 read-only, 7 writes | [RADARR.md](RADARR.md) |
 | Sonarr | 18 — 9 read-only, 9 writes | [SONARR.md](SONARR.md) |
@@ -16,10 +16,10 @@ they are built the way they are, see [`docs/modules/`](../modules/) and
 | Bazarr | 10 — 4 read-only, 6 writes | [BAZARR.md](BAZARR.md) |
 | Prowlarr | 10 — 6 read-only, 4 writes | [PROWLARR.md](PROWLARR.md) |
 
-**77 tools in total, but never all at once.** A default install registers
-**10**: the overview, the digest, the five system tools, the two read-only Docker ones and
+**73 tools in total, but never all at once.** With nothing configured it registers
+**5**: the overview, the digest, the two read-only Docker ones and
 `nautilus_resource_read`, which reads the [reference documents](RESOURCES.md).
-The rest appear only when the environment says so — the Docker actions need an
+The rest appear only when the environment says so — the disk tool needs `MEDIA_ROOT`, the Docker actions need an
 allowlist, and the Radarr, Sonarr, Prowlarr, Jellyfin and Bazarr families each need a URL and an
 API key. A tool that is not registered is not in the list Claude gets, so it
 cannot be called by mistake.
@@ -39,14 +39,12 @@ No parameters. The answer to *"is anything wrong?"*, which is the question
 people actually ask and the only one that spans every family.
 
 ```
-3 of 7 checks need attention (118ms)
+3 of 5 checks need attention (118ms)
 
    AREA      SUMMARY
 !  jellyfin  v10.10.3, 4 playing (2 transcoding, 1 on the CPU)
 !  sonarr    v4.0.10, 14 in the queue (12 downloading), 2 stalled
 !  disk      /srv/media at 94% (52G free)
-.  memory    16Gi of 24Gi used, 7.7Gi available
-.  services  41 units, 11 active, 0 failed
 .  docker    9 containers, 9 running
 .  radarr    v5.2.6, 1 in the queue (1 downloading)
 
@@ -65,33 +63,26 @@ for the detail behind those lines: jellyfin_active_sessions, sonarr_queue_status
 exist on this host. On a healthy server the whole answer is the first line:
 
 ```
-nothing needs attention (6 checks in 61ms)
+nothing needs attention (5 checks in 61ms)
 ```
 
-- **One round trip, not seven.** Every check runs at once, so the call costs the
+- **One round trip, not one per area.** Every check runs at once, so the call costs the
   slowest of them rather than their sum.
 - **It composes; it does not duplicate.** Every warning is the sentence that
   area's own tool would have produced, unchanged, and each line names the tool
-  to call for the detail behind it. Two thresholds are its own, because no
-  collector calls them warnings: a writable filesystem over 90%, and memory over
-  90% or swap over 50%.
+  to call for the detail behind it. One threshold is its own, because no
+  collector calls it a warning: the media disk over 90%.
 - **It leaves out standing configuration.** Jellyfin's health tool reports that
   no hardware acceleration is configured; the overview does not, because that is
   true every second of the server's life and a permanent `!` is one nobody reads.
   The moment it costs something, it arrives here anyway — as a software transcode
   in the session list.
-- **Fullest is not filling up.** The disk line is about the fullest filesystem
-  something can still write to. A read-only mount at 100% is an ISO or a
-  squashfs image, which is what full looks like when it is working.
 - **Absent is not broken.** A host with no Docker and a host whose Docker is
   failing are different answers, and a check that fails does not withhold the
   ones that worked.
-- **No CPU — but the reason for it.** Measuring the cores costs half a second,
-  and a pinned one is not a fault: a media server transcoding looks exactly like
-  one in trouble. Where Jellyfin is configured, its line answers that directly by
-  saying how many streams are being re-encoded on the CPU, which is what the load
-  usually turns out to be. `system_cpu_cores` is one call away when the question
-  is about the cores themselves.
+- **No CPU or memory — but the reason for the load.** A media server transcoding
+  looks exactly like one in trouble. Where Jellyfin is configured, its line
+  answers that directly by saying how many streams are being re-encoded on the CPU.
 
 ## `nautilus_daily_digest`
 
@@ -130,7 +121,7 @@ due in the next 24h (1):
 jellyfin: 2 playback(s), 3 failed sign-in(s)
   ...
 
-writable filesystems:
+media disk:
   /srv/media 90% (900G of 1000G)
 ```
 
@@ -141,8 +132,8 @@ writable filesystems:
   normal case. Releases in cinemas are left out: nobody can download those.
 - **A reboot is one line.** Containers that came up with the host are not
   listed one by one.
-- **Totals, for the caller to compare.** The struct's `Totals` — disk use per
-  writable filesystem, subtitles wanted, failing indexers, container restart
+- **Totals, for the caller to compare.** The struct's `Totals` — use of the
+  media disk, subtitles wanted, failing indexers, container restart
   counts — are the numbers worth comparing with yesterday's. The tool keeps
   no state: the [scheduled digest](../modules/telegram.md#the-daily-digest) is what
   keeps yesterday's totals and compares.
@@ -161,8 +152,7 @@ here, and it is all that Claude or a command gets. Sizes are human-readable
 listings are capped. What was cut is stated in the result, because silent
 truncation reads as a complete answer.
 
-**Worst first.** Every listing that can contain a problem — services,
-containers, the download queue, the movie library, the series library — is
+**Worst first.** Every listing that can contain a problem — containers, the download queue, the movie library, the series library — is
 sorted by severity rather than by name, so the reason someone is looking is at
 the top.
 

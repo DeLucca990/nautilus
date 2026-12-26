@@ -1,20 +1,20 @@
 # Nautilus — the details
 
-A Telegram bot that puts a Linux home server in a chat — system health, Docker containers, Radarr,
-Sonarr, Prowlarr, Jellyfin and Bazarr — with Claude for questions in plain words. A single static
+A Telegram bot that puts a home media server in a chat — Radarr, Sonarr, Prowlarr, Jellyfin, Bazarr,
+Docker containers and the disk the media is on — with Claude for questions in plain words. A single static
 Go binary. To install the published image, see [INSTALL.md](INSTALL.md).
 
 ## Tools
 
-**77 tools — an overview, a digest, seven families and one that reads reference documents — and
-never all at once.** A default install registers 10; the rest appear only when the environment authorises them. Full specifications,
+**73 tools — an overview, a digest, seven families and one that reads reference documents — and
+never all at once.** With nothing configured it registers 5; the rest appear only when the environment authorises them. Full specifications,
 one page per family:
 
 | Family | Tools | Reference |
 | --- | --- | --- |
 | **Overview** | one call that checks every family below and reports only what is wrong | [docs/tools/README.md](tools/README.md#nautilus_overview) |
 | **Digest** | the same over the last day: what arrived, failed, is late or restarted, and the totals to compare with tomorrow | [docs/tools/README.md](tools/README.md#nautilus_daily_digest) |
-| **System** | host info, CPU, memory, disk, systemd units | [docs/tools/SYSTEM.md](tools/SYSTEM.md) |
+| **Media disk** | how full the disk holding the media is | [docs/tools/SYSTEM.md](tools/SYSTEM.md) |
 | **Docker** | container status, logs, and — opt-in — exec and restart | [docs/tools/DOCKER.md](tools/DOCKER.md) |
 | **Radarr** | library, queue, lookup, health, interactive search, import, history, calendar, and seven writes | [docs/tools/RADARR.md](tools/RADARR.md) |
 | **Sonarr** | library, missing episodes, queue, lookup, health, interactive search, import, history, calendar, and nine writes | [docs/tools/SONARR.md](tools/SONARR.md) |
@@ -35,8 +35,8 @@ Radarr will not tell you:
 
 - **Inode exhaustion.** A filesystem can fail with `no space left on device` while still
   showing free bytes.
-- **Crash loops that read as healthy.** A service or container restarting every few seconds
-  is `active` and `running` in any point-in-time check.
+- **Crash loops that read as healthy.** A container restarting every few seconds is `running`
+  in any point-in-time check.
 - **Containers killed for their memory limit.** `docker ps` shows `Exited (137)`, which reads
   like an application error.
 - **Logs that exist nowhere on disk.** Most images write to stdout, so looking for a log file
@@ -62,11 +62,10 @@ Radarr will not tell you:
 ## Requirements
 
 - **Go 1.26+** to build ([install](https://go.dev/dl/))
-- **Linux** for the intended target. It compiles and runs on macOS and Windows too, but the
-  filtering heuristics (snap packages, Docker layers) and the CPU breakdown assume a Linux host.
+- **Linux** for the intended target. It compiles and runs on macOS and Windows too.
 - Or **Docker** alone, in place of Go — [docs/INSTALL.md](INSTALL.md)
 
-Docker access needs membership in the `docker` group. The read-only system tools need no
+Docker access needs membership in the `docker` group. Nothing else needs
 elevation, and the bot runs with the privileges of whoever launches it — normally the
 `User=` of [its systemd unit](#under-systemd), not root.
 
@@ -92,6 +91,7 @@ changing any of them.
 | Variable | Enables | Reference |
 | --- | --- | --- |
 | `NAUTILUS_ALLOW_CONTAINER_NAMES` | `docker_container_exec`, `docker_container_restart` | [docs/tools/DOCKER.md](tools/DOCKER.md#turning-them-on) |
+| `MEDIA_ROOT` | `system_disk_usage`, and the disk in the overview and the digest | [docs/tools/SYSTEM.md](tools/SYSTEM.md#configuration) |
 | `SERVER_URL` + `RADARR_API_KEY` | the whole Radarr family | [docs/tools/RADARR.md](tools/RADARR.md#configuration) |
 | `NAUTILUS_RADARR_READONLY` | drops Radarr's seven writes | [docs/tools/RADARR.md](tools/RADARR.md#configuration) |
 | `SERVER_URL` + `SONARR_API_KEY` | the whole Sonarr family | [docs/tools/SONARR.md](tools/SONARR.md#configuration) |
@@ -116,6 +116,7 @@ with a clone: a `.env` at the root of the repo, read on startup.
 
 ```sh
 # .env — chmod 600, and already in .gitignore
+MEDIA_ROOT=/home/ubuntu/media
 SERVER_URL=http://localhost
 RADARR_API_KEY=your-radarr-key
 SONARR_API_KEY=your-sonarr-key
@@ -205,7 +206,7 @@ The mechanism, and what the fingerprint does and does not protect:
 
 ## On Telegram
 
-`/status`, `/disk`, `/queue` and the rest call their tool directly, and anything else — *"why
+`/queue` and `/sessions` call their tools directly, and anything else — *"why
 hasn't Dune downloaded?"* — goes to Claude with every tool this install has. Long polling, so it
 needs no inbound port.
 
@@ -240,9 +241,8 @@ make up                                  # docker compose up -d --build
 make logs
 ```
 
-The container is given the host — its network and processes, its filesystems read-only,
-the Docker socket and the system bus — so every tool answers about the machine, not the
-container, and the `.env` reads as it does outside Docker. What each mount is for, the image on
+The container is given the host's network, the media folder read-only and the Docker socket,
+so the `.env` reads as it does outside Docker. What each mount is for, the image on
 Docker Hub and moving from the unit below: [docs/INSTALL.md](INSTALL.md).
 
 ### Under systemd
@@ -279,8 +279,7 @@ internal/dotenv/     reads a .env into the environment before anything is regist
 internal/tools/      what the bot can do — tool registration, schemas, text rendering, approval,
                      procedures and resources
 internal/overview/   every cheap check at once, composed from the collectors below
-internal/system/     collection layer — gopsutil calls
-internal/services/   systemd units, over systemctl
+internal/system/     the media disk and the uptime, through gopsutil
 internal/containers/ docker, over the Engine API on the unix socket
 internal/radarr/     radarr, over its v3 HTTP API
 internal/sonarr/     sonarr, over its v3 HTTP API

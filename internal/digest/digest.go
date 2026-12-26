@@ -104,7 +104,7 @@ type Playback struct {
 }
 
 type Totals struct {
-	Disks []Disk `json:"disks,omitempty" jsonschema:"every writable filesystem, fullest first"`
+	Disks []Disk `json:"disks,omitempty" jsonschema:"the disk holding the media; absent where MEDIA_ROOT is not set"`
 
 	ContainerRestarts map[string]int `json:"container_restarts,omitempty" jsonschema:"Docker's restart count per container. It resets when a container is recreated"`
 
@@ -146,7 +146,9 @@ func Get(ctx context.Context, hours int) Digest {
 	parts := []func(){
 		func() { d.Attention = attention(ctx, report) },
 		func() { d.RebootedSecondsAgo, d.Containers, d.Totals.ContainerRestarts = machine(ctx, window, report) },
-		func() { d.Totals.Disks = disks(ctx, report) },
+	}
+	if system.DiskConfigured() {
+		parts = append(parts, func() { d.Totals.Disks = disks(ctx, report) })
 	}
 
 	var radarrDone, sonarrDone history
@@ -221,14 +223,11 @@ func attention(ctx context.Context, report reportFunc) []Finding {
 }
 
 func machine(ctx context.Context, window time.Duration, report reportFunc) (rebooted uint64, events []ContainerEvent, restarts map[string]int) {
-	var uptime time.Duration
-	if h, err := system.GetHostInfo(ctx); err != nil {
+	uptime, err := system.Uptime(ctx)
+	if err != nil {
 		report(err, "host")
-	} else {
-		uptime = time.Duration(h.UptimeSeconds) * time.Second
-		if uptime > 0 && uptime <= window {
-			rebooted = h.UptimeSeconds
-		}
+	} else if uptime > 0 && uptime <= window {
+		rebooted = uint64(uptime / time.Second)
 	}
 
 	status, err := containers.GetContainerStatus(ctx, nil, true)
@@ -277,29 +276,13 @@ func restartCounts(cs []containers.Container) map[string]int {
 }
 
 func disks(ctx context.Context, report reportFunc) []Disk {
-	stats, err := system.GetDiskStats(ctx, false)
+	d, err := system.GetMediaDisk(ctx)
 	if err != nil {
 		report(err, "disk")
 		return nil
 	}
-	var out []Disk
-	for _, fs := range stats.Filesystems {
-		if fs.ReadOnly || fs.Error != "" || fs.TotalBytes == 0 {
-			continue
-		}
-		out = append(out, Disk{Mountpoint: fs.Mountpoint, UsedBytes: fs.UsedBytes,
-			TotalBytes: fs.TotalBytes, UsedPercent: math.Round(fs.UsedPercent*10) / 10})
-	}
-	slices.SortStableFunc(out, func(a, b Disk) int {
-		switch {
-		case a.UsedPercent > b.UsedPercent:
-			return -1
-		case a.UsedPercent < b.UsedPercent:
-			return 1
-		}
-		return 0
-	})
-	return out
+	return []Disk{{Mountpoint: d.Path, UsedBytes: d.UsedBytes,
+		TotalBytes: d.TotalBytes, UsedPercent: math.Round(d.UsedPercent*10) / 10}}
 }
 
 type history struct {
